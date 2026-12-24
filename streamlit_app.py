@@ -1,4 +1,4 @@
-```python
+
 import os
 import re
 import json
@@ -261,4 +261,4 @@ if prompt:
                 st.audio(audio_bytes, format="audio/mp3", autoplay=True)
 
     st.session_state.messages.append({"role": "assistant", "content": reply, "image_url": img_url})
-```
+
