@@ -1,3 +1,4 @@
+```python
 import os
 import re
 import json
@@ -35,14 +36,22 @@ if "memory" not in st.session_state:
     st.session_state.memory = []
 
 
-@st.cache_resource(show_spinner="Jarvis/Friday brain load ho raha hai...")
+HF_REPO_ID = "roninplay-34/jarvis-friday-15b-gguf"
+HF_FILENAME = "jarvis_friday_15b_q4_k_m.gguf"
+
+
+@st.cache_resource(show_spinner="Jarvis/Friday brain download aur load ho raha hai (pehli baar ~1 min lag sakta hai)...")
 def load_local_llm():
     ggufs = glob.glob("*.gguf")
-    if not ggufs:
-        return None, "NO_GGUF"
+    model_path = ggufs[0] if ggufs else None
+    if not model_path:
+        try:
+            from huggingface_hub import hf_hub_download
+            model_path = hf_hub_download(repo_id=HF_REPO_ID, filename=HF_FILENAME)
+        except Exception as e:
+            return None, f"ERROR: HF download failed - {e}"
     try:
         from llama_cpp import Llama
-        model_path = ggufs[0]
         llm = Llama(
             model_path=model_path,
             n_ctx=1024,
@@ -50,7 +59,7 @@ def load_local_llm():
             use_mmap=True,
             verbose=False,
         )
-        return llm, model_path
+        return llm, os.path.basename(model_path)
     except Exception as e:
         return None, f"ERROR: {e}"
 
@@ -252,3 +261,4 @@ if prompt:
                 st.audio(audio_bytes, format="audio/mp3", autoplay=True)
 
     st.session_state.messages.append({"role": "assistant", "content": reply, "image_url": img_url})
+```
