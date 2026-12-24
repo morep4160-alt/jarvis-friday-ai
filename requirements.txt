@@ -4,3 +4,4 @@ streamlit
 edge-tts
 requests
 duckduckgo-search
+huggingface_hub
