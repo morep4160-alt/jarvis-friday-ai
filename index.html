@@ -1,1399 +1,1051 @@
-```html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>JARVIS LIVE & FRIDAY LIVE</title>
-  <style>
-    :root {
-      --bg-0: #040914;
-      --bg-1: #07192d;
-      --surface: rgba(8, 20, 38, 0.72);
-      --surface-solid: #071324;
-      --border: rgba(34, 211, 238, 0.22);
-      --border-strong: rgba(34, 211, 238, 0.58);
-      --accent: #38bdf8;
-      --accent-2: #22d3ee;
-      --accent-glow: rgba(34, 211, 238, 0.45);
-      --text: #eef8ff;
-      --muted: #7fa3c4;
-      --pill-bg: rgba(34, 211, 238, 0.12);
-      --user-bg: linear-gradient(135deg, rgba(14, 116, 144, 0.55), rgba(29, 78, 216, 0.42));
-      --ai-bg: rgba(8, 22, 42, 0.82);
-      --dock-bg: rgba(5, 13, 26, 0.90);
-      --grid: rgba(34, 211, 238, 0.045);
-    }
-
-    body[data-mode="female"] {
-      --bg-0: #110615;
-      --bg-1: #2b0d2c;
-      --surface: rgba(34, 13, 40, 0.70);
-      --surface-solid: #1e0b23;
-      --border: rgba(244, 114, 182, 0.24);
-      --border-strong: rgba(251, 191, 36, 0.52);
-      --accent: #f472b6;
-      --accent-2: #fbbf24;
-      --accent-glow: rgba(244, 114, 182, 0.42);
-      --text: #fff5fa;
-      --muted: #cfa0ba;
-      --pill-bg: rgba(244, 114, 182, 0.12);
-      --user-bg: linear-gradient(135deg, rgba(190, 24, 93, 0.52), rgba(180, 83, 9, 0.36));
-      --ai-bg: rgba(38, 14, 44, 0.82);
-      --dock-bg: rgba(18, 7, 22, 0.92);
-      --grid: rgba(244, 114, 182, 0.03);
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      height: 100%;
-      width: 100%;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      color: var(--text);
-      background:
-        linear-gradient(var(--grid) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid) 1px, transparent 1px),
-        radial-gradient(ellipse 85% 48% at 50% 18%, var(--bg-1) 0%, var(--bg-0) 72%);
-      background-size: 32px 32px, 32px 32px, 100% 100%;
-      overflow: hidden;
-      transition: background 0.5s ease;
-    }
-
-    .app {
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-      max-width: 480px;
-      margin: 0 auto;
-      position: relative;
-      overflow: hidden;
-    }
-
-    /* Cinematic Header */
-    .header {
-      padding: 12px 14px 6px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-shrink: 0;
-      z-index: 10;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-    }
-
-    .brand-title {
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 1.4px;
-      text-transform: uppercase;
-      background: linear-gradient(90deg, #ffffff 0%, var(--accent) 55%, var(--accent-2) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      line-height: 1;
-    }
-
-    .live-badge {
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--pill-bg);
-      color: var(--accent-2);
-      font-size: 9px;
-      font-weight: 800;
-      letter-spacing: 1.1px;
-      text-transform: uppercase;
-      box-shadow: 0 0 12px var(--accent-glow);
-    }
-
-    .brand-sub {
-      font-size: 9px;
-      letter-spacing: 1.2px;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .top-icons {
-      display: flex;
-      gap: 6px;
-    }
-
-    .icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      backdrop-filter: blur(12px);
-      transition: all 0.2s ease;
-    }
-    .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    .icon-btn.active { border-color: var(--border-strong); color: var(--accent-2); box-shadow: 0 0 12px var(--accent-glow); }
-
-    /* Mode Switcher */
-    .mode-bar {
-      display: flex;
-      gap: 8px;
-      padding: 2px 14px 4px;
-      flex-shrink: 0;
-    }
-
-    .mode-pill {
-      flex: 1;
-      height: 32px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 7px;
-      cursor: pointer;
-      backdrop-filter: blur(10px);
-      transition: all 0.25s ease;
-    }
-    .mode-pill .dot { width: 6px; height: 6px; border-radius: 50%; }
-    .mode-pill.jarvis .dot { background: #22d3ee; box-shadow: 0 0 8px #22d3ee; }
-    .mode-pill.friday .dot { background: #f472b6; box-shadow: 0 0 8px #fbbf24; }
-    .mode-pill.active.jarvis {
-      color: #e6f9ff;
-      border-color: rgba(34, 211, 238, 0.72);
-      background: linear-gradient(135deg, rgba(14, 116, 144, 0.38), rgba(37, 99, 235, 0.24));
-      box-shadow: 0 0 16px rgba(34, 211, 238, 0.26);
-    }
-    .mode-pill.active.friday {
-      color: #fff3f8;
-      border-color: rgba(251, 191, 36, 0.65);
-      background: linear-gradient(135deg, rgba(219, 39, 119, 0.38), rgba(217, 119, 6, 0.24));
-      box-shadow: 0 0 16px rgba(244, 114, 182, 0.28);
-    }
-
-    /* Main Scroll Area */
-    .scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding: 0 14px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      scroll-behavior: smooth;
-    }
-    .scroll::-webkit-scrollbar { width: 0; }
-
-    /* High-DPI Canvas HUD Hero */
-    .hud-hero {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      margin: -2px 0 -4px;
-    }
-    #hudCanvas {
-      width: 100%;
-      max-width: 380px;
-      height: 196px;
-      display: block;
-      cursor: pointer;
-    }
-    .hud-status {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 1.6px;
-      text-transform: uppercase;
-      color: var(--accent-2);
-      text-shadow: 0 0 10px var(--accent-glow);
-      margin-top: -10px;
-      margin-bottom: 4px;
-    }
-
-    /* Sleek Glass Chat Feed */
-    .chat-box {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 9px 10px;
-      backdrop-filter: blur(16px);
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      min-height: 120px;
-      max-height: 210px;
-      overflow-y: auto;
-      flex-shrink: 0;
-      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
-    }
-    .chat-box::-webkit-scrollbar { width: 2px; }
-    .chat-box::-webkit-scrollbar-thumb { background: var(--border); }
-
-    .chat-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-      color: var(--muted);
-      padding-bottom: 4px;
-      border-bottom: 1px solid rgba(255,255,255,0.06);
-    }
-    .clear-btn {
-      background: none;
-      border: none;
-      color: var(--muted);
-      font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      cursor: pointer;
-    }
-
-    .msg {
-      padding: 7px 11px;
-      border-radius: 12px;
-      font-size: 12.5px;
-      line-height: 1.4;
-      max-width: 92%;
-      word-wrap: break-word;
-      backdrop-filter: blur(8px);
-    }
-    .msg.user {
-      align-self: flex-end;
-      background: var(--user-bg);
-      border: 1px solid rgba(255,255,255,0.14);
-      border-bottom-right-radius: 4px;
-    }
-    .msg.ai {
-      align-self: flex-start;
-      background: var(--ai-bg);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 4px;
-    }
-    .msg-label {
-      font-size: 9.5px;
-      font-weight: 800;
-      letter-spacing: 0.7px;
-      text-transform: uppercase;
-      color: var(--accent-2);
-      margin-bottom: 2px;
-    }
-    .msg.user .msg-label { color: rgba(255,255,255,0.68); }
-
-    .msg-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 5px;
-    }
-    .chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: var(--pill-bg);
-      color: var(--text);
-      font-size: 10.5px;
-      font-weight: 600;
-      cursor: pointer;
-      text-decoration: none;
-    }
-    .chip svg { width: 11px; height: 11px; stroke: currentColor; fill: none; stroke-width: 2; }
-
-    .chat-img img {
-      width: 100%;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      margin-top: 6px;
-      display: block;
-    }
-
-    /* Premium Bento Grid (Exact Ref 73312 vibe, SVG icons only!) */
-    .bento-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      flex-shrink: 0;
-    }
-
-    .bcard {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 5px;
-      padding: 10px 11px;
-      border-radius: 14px;
-      border: 1px solid rgba(255,255,255,0.1);
-      background: rgba(12, 20, 34, 0.68);
-      color: var(--text);
-      text-align: left;
-      cursor: pointer;
-      backdrop-filter: blur(14px);
-      overflow: hidden;
-      transition: transform 0.14s ease, border-color 0.2s ease;
-    }
-    body[data-mode="female"] .bcard { background: rgba(30, 12, 34, 0.64); }
-    .bcard:active { transform: scale(0.96); }
-    .bcard::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      opacity: 0.22;
-      pointer-events: none;
-    }
-    .bcard.yt { border-color: rgba(239,68,68,0.34); }
-    .bcard.yt::before { background: radial-gradient(circle at 0% 0%, #ef4444, transparent 70%); }
-    .bcard.fb { border-color: rgba(59,130,246,0.34); }
-    .bcard.fb::before { background: radial-gradient(circle at 0% 0%, #2563eb, transparent 70%); }
-    .bcard.wa { border-color: rgba(34,197,94,0.34); }
-    .bcard.wa::before { background: radial-gradient(circle at 0% 0%, #22c55e, transparent 70%); }
-    .bcard.maps { border-color: rgba(56,189,248,0.34); }
-    .bcard.maps::before { background: radial-gradient(circle at 100% 0%, #38bdf8, transparent 72%); }
-    .bcard.notes { border-color: rgba(245,158,11,0.34); }
-    .bcard.notes::before { background: radial-gradient(circle at 0% 0%, #f59e0b, transparent 70%); }
-    .bcard.timer { border-color: rgba(129,140,248,0.34); }
-    .bcard.timer::before { background: radial-gradient(circle at 100% 0%, #6366f1, transparent 72%); }
-    .bcard.img { border-color: rgba(236,72,153,0.34); }
-    .bcard.img::before { background: radial-gradient(circle at 0% 0%, #ec4899, transparent 70%); }
-    .bcard.google { border-color: rgba(20,184,166,0.34); }
-    .bcard.google::before { background: radial-gradient(circle at 0% 0%, #14b8a6, transparent 70%); }
-
-    .b-ico {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      display: grid;
-      place-items: center;
-      background: rgba(255,255,255,0.06);
-      border: 1px solid rgba(255,255,255,0.14);
-      position: relative;
-      z-index: 1;
-    }
-    .b-ico svg { width: 15px; height: 15px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .bcard.yt .b-ico svg { stroke: #ff5c5c; }
-    .bcard.fb .b-ico svg { stroke: #60a5fa; fill: #60a5fa; stroke-width: 0; }
-    .bcard.wa .b-ico svg { stroke: #4ade80; }
-    .bcard.maps .b-ico svg { stroke: #38bdf8; }
-    .bcard.notes .b-ico svg { stroke: #fbbf24; }
-    .bcard.timer .b-ico svg { stroke: #a5b4fc; }
-    .bcard.img .b-ico svg { stroke: #f472b6; }
-    .bcard.google .b-ico svg { stroke: #2dd4bf; }
-
-    .b-name { font-size: 12.5px; font-weight: 700; position: relative; z-index: 1; line-height: 1.1; }
-    .b-sub { font-size: 9.5px; color: var(--muted); position: relative; z-index: 1; line-height: 1.1; }
-
-    .b-deco {
-      position: absolute;
-      right: 6px;
-      bottom: 6px;
-      width: 48px;
-      height: 36px;
-      opacity: 0.38;
-      pointer-events: none;
-    }
-
-    /* Cinematic Bottom Dock with Mic Centerpiece */
-    .dock {
-      padding: 8px 12px 11px;
-      background: var(--dock-bg);
-      border-top: 1px solid var(--border);
-      backdrop-filter: blur(20px);
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      flex-shrink: 0;
-      z-index: 10;
-    }
-
-    .dock-controls {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: rgba(255,255,255,0.035);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 8px;
-    }
-
-    .dock-mini {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-    }
-    .dock-mini svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-
-    .mic-center {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 0 18px;
-      height: 38px;
-      border-radius: 999px;
-      border: 1px solid var(--border-strong);
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      color: #03111f;
-      font-size: 12.5px;
-      font-weight: 800;
-      letter-spacing: 0.4px;
-      text-transform: uppercase;
-      cursor: pointer;
-      box-shadow: 0 0 22px var(--accent-glow);
-      transition: transform 0.15s ease;
-    }
-    body[data-mode="female"] .mic-center { color: #240717; }
-    .mic-center:active { transform: scale(0.95); }
-    .mic-center svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2.3; stroke-linecap: round; stroke-linejoin: round; }
-    .mic-center.live {
-      background: linear-gradient(90deg, #ef4444, #f97316);
-      color: #fff;
-      border-color: rgba(252,165,165,0.6);
-      box-shadow: 0 0 24px rgba(239,68,68,0.5);
-    }
-
-    .input-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: rgba(255,255,255,0.045);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px 4px 3px 14px;
-    }
-    .input-bar input {
-      flex: 1;
-      border: none;
-      background: transparent;
-      color: var(--text);
-      font-size: 12.5px;
-      outline: none;
-      min-width: 0;
-    }
-    .input-bar input::placeholder { color: var(--muted); }
-    .send-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      border: none;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      color: #03111f;
-      display: grid;
-      place-items: center;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    body[data-mode="female"] .send-btn { color: #240717; }
-    .send-btn svg { width: 15px; height: 15px; fill: currentColor; }
-
-    /* Drawers */
-    .backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.66);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      z-index: 60;
-      backdrop-filter: blur(4px);
-    }
-    .backdrop.open { display: flex; }
-    .drawer {
-      width: 100%;
-      max-width: 480px;
-      background: var(--surface-solid);
-      border: 1px solid var(--border-strong);
-      border-bottom: none;
-      border-radius: 22px 22px 0 0;
-      padding: 16px 16px 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      max-height: 76dvh;
-      overflow-y: auto;
-    }
-    .d-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 14px;
-      font-weight: 800;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-    }
-    .field { display: flex; flex-direction: column; gap: 5px; }
-    .field label { font-size: 11px; color: var(--muted); font-weight: 700; }
-    .field input, .field select {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(255,255,255,0.05);
-      color: var(--text);
-      font-size: 13px;
-      outline: none;
-    }
-    .save-btn {
-      padding: 11px;
-      border: none;
-      border-radius: 12px;
-      background: linear-gradient(90deg, var(--accent), var(--accent-2));
-      color: #03111f;
-      font-size: 13px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      cursor: pointer;
-    }
-    .note-row {
-      padding: 9px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(255,255,255,0.04);
-      font-size: 12px;
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    /* Non-overlapping Bottom Toast */
-    .toast {
-      position: fixed;
-      bottom: 118px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: rgba(7, 19, 36, 0.96);
-      border: 1px solid var(--border-strong);
-      color: var(--text);
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.22s ease;
-      z-index: 90;
-      white-space: nowrap;
-      box-shadow: 0 0 18px var(--accent-glow);
-    }
-    .toast.show { opacity: 1; }
-  </style>
-</head>
-<body data-mode="male">
-  <div class="app">
-    <header class="header">
-      <div>
-        <div class="brand">
-          <div class="brand-title" id="brandTitle">JARVIS LIVE</div>
-          <span class="live-badge">LIVE</span>
-        </div>
-        <div class="brand-sub" id="brandSub">NEURAL LINK: ACTIVE • v4 STUDIO VOICE</div>
-      </div>
-      <div class="top-icons">
-        <button class="icon-btn active" id="muteBtn" aria-label="Toggle voice">
-          <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-        </button>
-        <button class="icon-btn" id="notesBtn" aria-label="Notes">
-          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-        </button>
-        <button class="icon-btn" id="settingsBtn" aria-label="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-      </div>
-    </header>
-
-    <div class="mode-bar">
-      <button class="mode-pill jarvis active" id="pillJarvis"><span class="dot"></span>Jarvis Live</button>
-      <button class="mode-pill friday" id="pillFriday"><span class="dot"></span>Friday Live</button>
-    </div>
-
-    <main class="scroll" id="mainScroll">
-      <!-- Real Canvas Hologram Sphere (Jarvis Cyan HUD / Friday Rose-Gold Particle Sphere) -->
-      <section class="hud-hero">
-        <canvas id="hudCanvas"></canvas>
-        <div class="hud-status" id="orbStatus">AWAITING SPEECH COMMAND</div>
-      </section>
-
-      <!-- Full Visible Scrollable Chat History -->
-      <section class="chat-box" id="chatFeed">
-        <div class="chat-top">
-          <span>Live Chat Stream</span>
-          <button class="clear-btn" id="clearChatBtn">Clear</button>
-        </div>
-      </section>
-
-      <!-- Crisp Vector Bento Quick-Launch Grid -->
-      <section class="bento-grid">
-        <button class="bcard yt" data-app="youtube">
-          <div class="b-ico"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 15 12 10 15 10 9" fill="#ff5c5c" stroke="none"/></svg></div>
-          <div class="b-name">YouTube</div>
-          <div class="b-sub">Play Songs • Trending</div>
-        </button>
-
-        <button class="bcard maps" data-app="maps">
-          <svg class="b-deco" viewBox="0 0 60 40"><path d="M5 35 L20 22 L34 28 L52 8" stroke="#38bdf8" stroke-width="2" fill="none"/><circle cx="52" cy="8" r="3.5" fill="#38bdf8"/></svg>
-          <div class="b-ico"><svg viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></div>
-          <div class="b-name">Maps</div>
-          <div class="b-sub">Traffic & Directions</div>
-        </button>
-
-        <button class="bcard wa" data-app="whatsapp">
-          <div class="b-ico"><svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></div>
-          <div class="b-name">WhatsApp</div>
-          <div class="b-sub">Send Message</div>
-        </button>
-
-        <button class="bcard fb" data-app="facebook">
-          <div class="b-ico"><svg viewBox="0 0 24 24"><path d="M14 9h3V5h-3c-2.2 0-4 1.8-4 4v2H7v4h3v6h4v-6h3l1-4h-4V9c0-.6.4-1 1-1z"/></svg></div>
-          <div class="b-name">Facebook</div>
-          <div class="b-sub">Reels • Feed • Pages</div>
-        </button>
-
-        <button class="bcard notes" id="bentoNotes">
-          <div class="b-ico"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></div>
-          <div class="b-name">Notes</div>
-          <div class="b-sub">Quick Drafts</div>
-        </button>
-
-        <button class="bcard timer" id="bentoTimer">
-          <svg class="b-deco" viewBox="0 0 40 40"><circle cx="22" cy="20" r="14" stroke="#818cf8" stroke-width="1.6" fill="none"/><line x1="22" y1="20" x2="22" y2="11" stroke="#818cf8" stroke-width="1.6"/><line x1="22" y1="20" x2="29" y2="23" stroke="#818cf8" stroke-width="1.6"/></svg>
-          <div class="b-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/></svg></div>
-          <div class="b-name">Timer</div>
-          <div class="b-sub" id="timerSub">Set Timer • 5m</div>
-        </button>
-
-        <button class="bcard img" id="bentoImg">
-          <div class="b-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg></div>
-          <div class="b-name">Image Gen</div>
-          <div class="b-sub">AI Art Generator</div>
-        </button>
-
-        <button class="bcard google" data-app="google">
-          <div class="b-ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg></div>
-          <div class="b-name">Google</div>
-          <div class="b-sub">Live Web Search</div>
-        </button>
-      </section>
-    </main>
-
-    <!-- Sleek Voice + Text Dock -->
-    <footer class="dock">
-      <div class="dock-controls">
-        <button class="dock-mini" id="dockSettings" aria-label="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </button>
-        <button class="mic-center" id="startLiveBtn">
-          <svg viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
-          <span id="liveBtnText">Start Live</span>
-        </button>
-        <button class="dock-mini" id="dockMute" aria-label="Mute">
-          <svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-        </button>
-      </div>
-
-      <div class="input-bar">
-        <input type="text" id="textInput" placeholder="Bolo ya yahan likho... (e.g. Friday pe chale jao)" />
-        <button class="send-btn" id="sendBtn" aria-label="Send">
-          <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>
-        </button>
-      </div>
-    </footer>
-  </div>
-
-  <!-- Settings Drawer -->
-  <div class="backdrop" id="settingsBackdrop">
-    <div class="drawer">
-      <div class="d-head">
-        <span>System Settings</span>
-        <button class="icon-btn" id="closeSettingsBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      </div>
-      <div class="field">
-        <label for="voiceGenderSelect">AI Mode & Awaaz</label>
-        <select id="voiceGenderSelect">
-          <option value="male">Jarvis Live (Male - Electric Cyan)</option>
-          <option value="female">Friday Live (Female - Rose & Gold)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="colabUrlInput">Live Backend URL (Modal / Kaggle)</label>
-        <input type="text" id="colabUrlInput" placeholder="https://...modal.run or https://...gradio.live" />
-      </div>
-      <button class="save-btn" id="saveSettingsBtn">Save Settings</button>
-    </div>
-  </div>
-
-  <!-- Notes Drawer -->
-  <div class="backdrop" id="notesBackdrop">
-    <div class="drawer">
-      <div class="d-head">
-        <span>Notes & Memory</span>
-        <button class="icon-btn" id="closeNotesBtn"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      </div>
-      <div id="notesList" style="display:flex;flex-direction:column;gap:7px;"></div>
-      <div class="input-bar">
-        <input type="text" id="newNoteInput" placeholder="Naya note ya memory..." />
-        <button class="send-btn" id="addNoteBtn">+</button>
-      </div>
-    </div>
-  </div>
-
-  <div class="toast" id="toast"></div>
-  <audio id="audioPlayer" playsinline></audio>
-
-  <script>
-    const STORAGE_SETTINGS = "jarvis_friday_hud_settings_v3";
-    const STORAGE_CHAT = "jarvis_friday_hud_chat_v2";
-    const STORAGE_NOTES = "jarvis_friday_hud_notes_v2";
-    const DEFAULT_BACKEND_URL = "https://morep4160-alt--jarvis-friday-live-api.us-east.modal.run";
-
-    const APP_LINKS = {
-      youtube: { label: "YouTube", url: "https://www.youtube.com/" },
-      facebook: { label: "Facebook", url: "https://www.facebook.com/" },
-      whatsapp: { label: "WhatsApp", url: "https://api.whatsapp.com/" },
-      maps: { label: "Maps", url: "https://maps.google.com/" },
-      google: { label: "Google", url: "https://www.google.com/" },
-      instagram: { label: "Instagram", url: "https://www.instagram.com/" },
-      gmail: { label: "Gmail", url: "https://mail.google.com/" },
-      flipkart: { label: "Flipkart", url: "https://www.flipkart.com/" },
-      amazon: { label: "Amazon", url: "https://www.amazon.in/" },
-      swiggy: { label: "Swiggy", url: "https://www.swiggy.com/" },
-      zomato: { label: "Zomato", url: "https://www.zomato.com/" },
-      irctc: { label: "IRCTC", url: "https://www.irctc.co.in/" },
-      spotify: { label: "Spotify", url: "https://open.spotify.com/" },
-      telegram: { label: "Telegram", url: "https://web.telegram.org/" }
-    };
-
-    function safeRead(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
-    function safeWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-
-    let settings = Object.assign({ voiceGender: "male", backendUrl: DEFAULT_BACKEND_URL, voiceEnabled: true }, safeRead(STORAGE_SETTINGS, {}));
-    let chatHistory = safeRead(STORAGE_CHAT, [
-      { role: "ai", who: "JARVIS", text: "System online, Pawan. Koi bhi sawaal poochho, YouTube/Facebook kholo, ya bolo 'Friday pe chale jao'.", time: Date.now() }
-    ]);
-    let notes = safeRead(STORAGE_NOTES, []);
-
-    const brandTitle = document.getElementById("brandTitle");
-    const brandSub = document.getElementById("brandSub");
-    const pillJarvis = document.getElementById("pillJarvis");
-    const pillFriday = document.getElementById("pillFriday");
-    const orbStatus = document.getElementById("orbStatus");
-    const chatFeed = document.getElementById("chatFeed");
-    const muteBtn = document.getElementById("muteBtn");
-    const startLiveBtn = document.getElementById("startLiveBtn");
-    const liveBtnText = document.getElementById("liveBtnText");
-    const textInput = document.getElementById("textInput");
-    const toastEl = document.getElementById("toast");
-    const audioPlayer = document.getElementById("audioPlayer");
-    const timerSub = document.getElementById("timerSub");
-
-    let orbState = "idle"; // idle | listening | thinking | speaking
-    let timerInterval = null;
-    let timerSecondsLeft = 0;
-    let recognition = null;
-    let isListening = false;
-
-    /* ============================================================
-       HIGH-DPI CANVAS HOLOGRAM ENGINE (Matches 73311.png!)
-       - Male (Jarvis): Cyan concentric Arc Reactor + radar arcs + waveforms
-       - Female (Friday): Rose-Gold 3D particle wave sphere + stardust orbits
-       ============================================================ */
-    const canvas = document.getElementById("hudCanvas");
-    const ctx = canvas.getContext("2d");
-    let cw = 360, ch = 196, t = 0;
-
-    function resizeCanvas() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const rect = canvas.getBoundingClientRect();
-      cw = rect.width || 360;
-      ch = rect.height || 196;
-      canvas.width = Math.round(cw * dpr);
-      canvas.height = Math.round(ch * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener("resize", resizeCanvas);
-    setTimeout(resizeCanvas, 20);
-
-    // Pre-seed particles for Friday wave sphere & Jarvis neural mesh
-    const meshPts = Array.from({ length: 46 }, (_, i) => ({
-      a: (i / 46) * Math.PI * 2,
-      r: 0.42 + ((i * 37) % 100) / 210,
-      sp: 0.15 + ((i * 19) % 10) * 0.02,
-      ph: i * 1.13
-    }));
-
-    function drawJarvisHUD(cx, cy, R, amp) {
-      // Soft radial glow
-      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, R * 1.35);
-      g.addColorStop(0, "rgba(34,211,238,0.28)");
-      g.addColorStop(0.5, "rgba(14,165,233,0.10)");
-      g.addColorStop(1, "rgba(4,9,20,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 1.35, 0, Math.PI * 2); ctx.fill();
-
-      // Side glowing audio waveform wings
-      const bars = 16;
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < bars; i++) {
-          const x = cx + side * (R * 1.12 + i * 4.8);
-          const env = Math.sin((i / bars) * Math.PI);
-          const h = (3 + env * 20 * (0.45 + amp)) * (0.65 + 0.35 * Math.sin(t * (3.2 + amp * 4) + i * 0.55));
-          ctx.strokeStyle = `rgba(56,189,248,${0.18 + env * 0.72})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(x, cy - h);
-          ctx.lineTo(x, cy + h);
-          ctx.stroke();
-        }
-      }
-
-      // Outer curved bracket arcs
-      ctx.strokeStyle = "rgba(56,189,248,0.52)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 1.18, -0.78, 0.78); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, R * 1.18, Math.PI - 0.78, Math.PI + 0.78); ctx.stroke();
-
-      // Outer tick ring
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(t * 0.14);
-      for (let i = 0; i < 64; i++) {
-        const ang = (i / 64) * Math.PI * 2;
-        const len = i % 4 === 0 ? 7 : 3.5;
-        ctx.strokeStyle = i % 8 === 0 ? "rgba(165,243,252,0.85)" : "rgba(34,211,238,0.38)";
-        ctx.lineWidth = i % 4 === 0 ? 1.5 : 1;
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(ang) * (R * 0.98), Math.sin(ang) * (R * 0.98));
-        ctx.lineTo(Math.cos(ang) * (R * 0.98 + len), Math.sin(ang) * (R * 0.98 + len));
-        ctx.stroke();
-      }
-      ctx.restore();
-
-      // Main luminous sphere rim
-      ctx.strokeStyle = "rgba(56,189,248,0.78)";
-      ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 0.92, 0, Math.PI * 2); ctx.stroke();
-
-      // Rotating neural wireframe constellation
-      const pts = meshPts.map((p) => {
-        const ang = p.a + t * p.sp;
-        const rr = R * p.r * (0.94 + amp * 0.12 + 0.04 * Math.sin(t * 2 + p.ph));
-        return { x: cx + Math.cos(ang) * rr, y: cy + Math.sin(ang) * rr };
-      });
-      ctx.lineWidth = 0.7;
-      for (let i = 0; i < pts.length; i++) {
-        for (let j = i + 1; j < pts.length; j++) {
-          const dx = pts[i].x - pts[j].x, dy = pts[i].y - pts[j].y;
-          const d = Math.hypot(dx, dy);
-          if (d < 34) {
-            ctx.strokeStyle = `rgba(34,211,238,${(1 - d / 34) * 0.36})`;
-            ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke();
-          }
-        }
-      }
-
-      // Sweeping arc reactor segments
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(-t * (0.65 + amp * 0.8));
-      ctx.strokeStyle = "rgba(165,243,252,0.88)";
-      ctx.lineWidth = 2.6;
-      for (let s = 0; s < 3; s++) {
-        const st = s * (Math.PI * 2 / 3);
-        ctx.beginPath(); ctx.arc(0, 0, R * 0.56, st, st + 1.05); ctx.stroke();
-      }
-      ctx.restore();
-
-      // Inner glowing core ring
-      ctx.strokeStyle = "rgba(34,211,238,0.68)";
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 0.32 * (1 + amp * 0.15), 0, Math.PI * 2); ctx.stroke();
-    }
-
-    function drawFridaySphere(cx, cy, R, amp) {
-      // Soft rose-gold ambient nebula
-      const g = ctx.createRadialGradient(cx, cy, 4, cx, cy, R * 1.45);
-      g.addColorStop(0, "rgba(244,114,182,0.34)");
-      g.addColorStop(0.5, "rgba(168,85,247,0.16)");
-      g.addColorStop(1, "rgba(17,6,21,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(cx, cy, R * 1.45, 0, Math.PI * 2); ctx.fill();
-
-      // Flowing particle ribbon sphere
-      const rings = 7;
-      for (let r = 0; r < rings; r++) {
-        const phase = t * (0.7 + r * 0.08) + r * 0.9;
-        const count = 88;
-        for (let i = 0; i < count; i++) {
-          const u = (i / count) * Math.PI * 2;
-          const wave = Math.sin(u * 3 + phase) * (5 + amp * 9) + Math.cos(u * 2 - phase * 0.8) * 3;
-          const rx = R * 0.82 + wave;
-          const ry = (R * 0.35 + r * 5.2) + wave * 0.45;
-          const tilt = (r - rings / 2) * 0.28 + Math.sin(t * 0.45 + r) * 0.12;
-          const px = Math.cos(u) * rx;
-          const py = Math.sin(u) * ry;
-          const x = cx + px * Math.cos(tilt) - py * Math.sin(tilt);
-          const y = cy + px * Math.sin(tilt) + py * Math.cos(tilt);
-          const gold = (i + r) % 3 === 0;
-          ctx.fillStyle = gold
-            ? `rgba(253,224,71,${0.32 + 0.42 * (0.5 + 0.5 * Math.sin(u + t))})`
-            : `rgba(244,114,182,${0.34 + 0.45 * (0.5 + 0.5 * Math.cos(u - t))})`;
-          ctx.beginPath();
-          ctx.arc(x, y, gold ? 1.35 : 1.1, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      // Luminous golden orbital ellipses
-      for (let o = 0; o < 3; o++) {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.rotate((o * 1.05) + Math.sin(t * 0.35 + o) * 0.16);
-        ctx.strokeStyle = o === 0 ? "rgba(251,191,36,0.72)" : "rgba(244,114,182,0.52)";
-        ctx.lineWidth = o === 0 ? 1.3 : 1;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, R * (1.12 - o * 0.08), R * (0.42 + o * 0.08), 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Stardust sparkles
-      for (let s = 0; s < 22; s++) {
-        const ang = s * 0.9 + t * 0.18;
-        const dist = R * (0.95 + (s % 5) * 0.12);
-        const sx = cx + Math.cos(ang) * dist;
-        const sy = cy + Math.sin(ang * 1.2) * dist * 0.72;
-        const tw = 0.25 + 0.75 * Math.abs(Math.sin(t * 2 + s));
-        ctx.fillStyle = s % 2 === 0 ? `rgba(254,240,138,${tw})` : `rgba(249,168,212,${tw})`;
-        ctx.beginPath(); ctx.arc(sx, sy, 1.3, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-
-    function animate() {
-      t += 0.02;
-      ctx.clearRect(0, 0, cw, ch);
-      const amp = orbState === "speaking" ? 1 : orbState === "listening" ? 0.78 : orbState === "thinking" ? 0.48 : 0.12;
-      const cx = cw / 2, cy = ch / 2, R = Math.min(cw, ch) * 0.36;
-      if (settings.voiceGender === "female") drawFridaySphere(cx, cy, R, amp);
-      else drawJarvisHUD(cx, cy, R, amp);
-      requestAnimationFrame(animate);
-    }
-    requestAnimationFrame(animate);
-
-    /* ============================================================
-       APP LOGIC
-       ============================================================ */
-    function showToast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.add("show");
-      clearTimeout(toastEl._t);
-      toastEl._t = setTimeout(() => toastEl.classList.remove("show"), 2200);
-    }
-
-    function setOrbState(state, custom) {
-      orbState = state || "idle";
-      const isF = settings.voiceGender === "female";
-      if (custom) orbStatus.textContent = custom;
-      else if (orbState === "listening") orbStatus.textContent = isF ? "FRIDAY SUN RAHI HAI..." : "JARVIS SUN RAHA HAI...";
-      else if (orbState === "thinking") orbStatus.textContent = isF ? "FRIDAY SOCH RAHI HAI..." : "JARVIS SOCH RAHA HAI...";
-      else if (orbState === "speaking") orbStatus.textContent = isF ? "FRIDAY BOL RAHI HAI..." : "JARVIS BOL RAHA HAI...";
-      else orbStatus.textContent = "AWAITING SPEECH COMMAND";
-    }
-
-    function applyTheme() {
-      const isF = settings.voiceGender === "female";
-      document.body.setAttribute("data-mode", isF ? "female" : "male");
-      brandTitle.textContent = isF ? "FRIDAY LIVE" : "JARVIS LIVE";
-      brandSub.textContent = isF ? "COGNITIVE SYNC: ACTIVE • ROSE & GOLD" : "NEURAL LINK: ACTIVE • CYAN HUD";
-      pillJarvis.classList.toggle("active", !isF);
-      pillFriday.classList.toggle("active", isF);
-      muteBtn.classList.toggle("active", settings.voiceEnabled);
-      setOrbState(orbState === "idle" ? "idle" : orbState);
-    }
-
-    function switchMode(mode) {
-      if (settings.voiceGender === mode) return;
-      settings.voiceGender = mode;
-      safeWrite(STORAGE_SETTINGS, settings);
-      applyTheme();
-      showToast(mode === "female" ? "Friday Live Active" : "Jarvis Live Active");
-    }
-
-    function esc(s) {
-      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
-    }
-
-    function renderChat() {
-      const top = chatFeed.querySelector(".chat-top");
-      chatFeed.innerHTML = "";
-      chatFeed.appendChild(top);
-      chatHistory.forEach((m) => {
-        const d = document.createElement("div");
-        d.className = "msg " + (m.role === "user" ? "user" : "ai");
-        const who = m.role === "user" ? "Tum" : (m.who || (settings.voiceGender === "female" ? "FRIDAY" : "JARVIS"));
-        d.innerHTML = `<div class="msg-label">${esc(who)}</div><div>${esc(m.text).replace(/\n/g, "<br>")}</div>`;
-
-        if (m.imageUrl) {
-          const iw = document.createElement("div");
-          iw.className = "chat-img";
-          iw.innerHTML = `<img src="${esc(m.imageUrl)}" alt="Generated" />`;
-          const dl = document.createElement("a");
-          dl.className = "chip";
-          dl.style.marginTop = "5px";
-          dl.href = m.imageUrl; dl.download = "jarvis_img.jpg"; dl.target = "_blank";
-          dl.textContent = "Download Image";
-          iw.appendChild(dl);
-          d.appendChild(iw);
-        }
-
-        if (m.role === "ai") {
-          const r = document.createElement("div");
-          r.className = "msg-row";
-          const suno = document.createElement("button");
-          suno.className = "chip";
-          suno.innerHTML = `<svg viewBox="0 0 24 24"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>Suno`;
-          suno.onclick = () => playVoice(m.audioUrl || null, m.text);
-          r.appendChild(suno);
-          if (m.action && m.action.url) {
-            const a = document.createElement("a");
-            a.className = "chip"; a.href = m.action.url; a.target = "_blank"; a.rel = "noopener";
-            a.textContent = `Open ${m.action.label}`;
-            r.appendChild(a);
-          }
-          d.appendChild(r);
-        }
-        chatFeed.appendChild(d);
-      });
-      chatFeed.scrollTop = chatFeed.scrollHeight;
-    }
-
-    function pushMsg(o) {
-      chatHistory.push(Object.assign({ time: Date.now() }, o));
-      if (chatHistory.length > 60) chatHistory = chatHistory.slice(-60);
-      safeWrite(STORAGE_CHAT, chatHistory);
-      renderChat();
-    }
-
-    function stopVoice() {
-      try { audioPlayer.pause(); audioPlayer.currentTime = 0; } catch (e) {}
-      try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
-      setOrbState("idle");
-    }
-
-    function speakFallback(text) {
-      if (!settings.voiceEnabled || !window.speechSynthesis) { setOrbState("idle"); return; }
-      const clean = String(text || "").replace(/[*_#`{}[\]]+/g, " ").trim();
-      if (!clean) return;
-      const u = new SpeechSynthesisUtterance(clean);
-      u.lang = "hi-IN";
-      u.rate = settings.voiceGender === "female" ? 1.04 : 0.96;
-      u.pitch = settings.voiceGender === "female" ? 1.15 : 0.88;
-      u.onstart = () => setOrbState("speaking");
-      u.onend = () => setOrbState("idle");
-      u.onerror = () => setOrbState("idle");
-      window.speechSynthesis.speak(u);
-    }
-
-    function playVoice(url, txt) {
-      if (!settings.voiceEnabled) return;
-      stopVoice();
-      if (url) {
-        audioPlayer.src = url;
-        setOrbState("speaking");
-        audioPlayer.onended = () => setOrbState("idle");
-        audioPlayer.onerror = () => speakFallback(txt);
-        audioPlayer.play().catch(() => speakFallback(txt));
-      } else speakFallback(txt);
-    }
-
-    function extractMedia(v, base) {
-      if (!v) return null;
-      if (typeof v === "string") return v.startsWith("http") ? v : base + "/gradio_api/file=" + encodeURIComponent(v);
-      if (v.url && v.url.startsWith("http")) return v.url;
-      if (v.path) return base + "/gradio_api/file=" + encodeURIComponent(v.path);
-      return null;
-    }
-
-    async function fetchTO(url, opts, ms) {
-      const c = new AbortController(); const id = setTimeout(() => c.abort(), ms);
-      try { return await fetch(url, Object.assign({}, opts, { signal: c.signal })); } finally { clearTimeout(id); }
-    }
-
-    function parseAction(raw) {
-      const m = String(raw || "").match(/\{[\s\S]*\}/);
-      if (!m) return null;
-      try {
-        const obj = JSON.parse(m[0]);
-        const reply = String(obj.reply || "").trim();
-        let action = null;
-        const act = String(obj.action || "").toLowerCase();
-        const tgt = String(obj.target || "").toLowerCase().trim();
-        if (act === "open_app" && APP_LINKS[tgt]) action = APP_LINKS[tgt];
-        else if ((act === "search" || act === "web_search") && obj.query) {
-          const q = encodeURIComponent(String(obj.query));
-          action = tgt === "youtube"
-            ? { label: "YouTube", url: `https://www.youtube.com/results?search_query=${q}` }
-            : { label: "Google", url: `https://www.google.com/search?q=${q}` };
-        }
-        return { reply: reply || raw, action };
-      } catch (e) { return null; }
-    }
-
-    async function callBackend(text) {
-      const base = (settings.backendUrl || "").trim().replace(/\/+$/, "");
-      if (!base.startsWith("https://")) return null;
-      if (base.includes(".modal.run")) {
-        try {
-          const hist = [];
-          const seenAi = new Set();
-          for (const m of chatHistory.slice(-8)) {
-            const role = m.role === "user" ? "user" : "assistant";
-            const content = String(m.text || "").trim();
-            if (!content) continue;
-            if (role === "assistant") {
-              if (seenAi.has(content)) continue;
-              seenAi.add(content);
-            }
-            hist.push({ role, content });
-          }
-          const mem = notes.slice(0, 5).map(n => n.text);
-          const r = await fetchTO(base + "/chat", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: text, voice_mode: settings.voiceGender, history: hist, memory: mem })
-          }, 90000);
-          if (!r.ok) return null;
-          const d = await r.json();
-          if (d && d.reply) {
-            if (d.switched && (d.voice_mode === "male" || d.voice_mode === "female")) {
-              settings.voiceGender = d.voice_mode;
-              safeWrite(STORAGE_SETTINGS, settings);
-              applyTheme();
-            }
-            const audioUrl = d.audio_b64 ? ("data:audio/mp3;base64," + d.audio_b64) : null;
-            return { reply: d.reply, audioUrl, imageUrl: d.image_url || null, action: null };
-          }
-        } catch (e) { return null; }
-      }
-      for (const ep of ["/gradio_api/call/jarvis_brain", "/gradio_api/call/predict"]) {
-        try {
-          let pr = await fetchTO(base + ep, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: [null, text, settings.voiceGender] }) }, 12000);
-          if (!pr.ok) pr = await fetchTO(base + ep, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ data: [null, text] }) }, 12000);
-          if (!pr.ok) continue;
-          const pj = await pr.json();
-          if (!pj || !pj.event_id) continue;
-          const sr = await fetchTO(base + ep + "/" + pj.event_id, {}, 45000);
-          if (!sr.ok) continue;
-          const txt = await sr.text();
-          let ev = "";
-          for (const line of txt.split(/\r?\n/)) {
-            if (line.startsWith("event:")) ev = line.slice(6).trim();
-            else if (line.startsWith("data:") && ev === "complete") {
-              const arr = JSON.parse(line.slice(5).trim());
-              if (Array.isArray(arr) && typeof arr[1] === "string" && arr[1].trim()) {
-                const parsed = parseAction(arr[1].trim());
-                return { reply: parsed ? parsed.reply : arr[1].trim(), audioUrl: extractMedia(arr[2], base), imageUrl: extractMedia(arr[3], base), action: parsed ? parsed.action : null };
+name: Build Native Jarvis Friday APK (Stardive v4.0)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-native-apk.yml"
+
+jobs:
+  build-native-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Download Offline Vosk Indian-English Model (No API Key, No Beep)
+        run: |
+          curl -L -o vosk-model.zip https://alphacephei.com/vosk/models/vosk-model-small-en-in-0.4.zip
+          unzip -q vosk-model.zip
+          mkdir -p native-app/app/src/main/assets/model-en-in
+          cp -r vosk-model-small-en-in-0.4/* native-app/app/src/main/assets/model-en-in/
+          cat /proc/sys/kernel/random/uuid > native-app/app/src/main/assets/model-en-in/uuid
+          rm -rf vosk-model.zip vosk-model-small-en-in-0.4
+
+      - name: Generate Native Kotlin Android Project
+        run: |
+          mkdir -p native-app/app/src/main/java/com/pawan/jarvisfriday
+          mkdir -p native-app/app/src/main/res/values
+          cp index.html native-app/app/src/main/assets/index.html
+
+          cat << 'EOF' > native-app/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
               }
-            }
           }
-        } catch (e) {}
-      }
-      return null;
-    }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JarvisFridayVosk"
+          include(":app")
+          EOF
 
-    function startTimer(sec) {
-      clearInterval(timerInterval); timerSecondsLeft = sec;
-      const tick = () => {
-        const m = Math.floor(timerSecondsLeft / 60), s = timerSecondsLeft % 60;
-        timerSub.textContent = `${m}:${String(s).padStart(2,"0")} left`;
-        if (timerSecondsLeft <= 0) { clearInterval(timerInterval); timerSub.textContent = "Time Up!"; showToast("Timer complete!"); playVoice(null, "Timer khatam ho gaya!"); }
-        timerSecondsLeft -= 1;
-      };
-      tick(); timerInterval = setInterval(tick, 1000);
-    }
+          cat << 'EOF' > native-app/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.4.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
 
-    function addNote(t) { notes.unshift({ text: t, time: Date.now() }); safeWrite(STORAGE_NOTES, notes); renderNotes(); showToast("Saved to memory"); }
-    function renderNotes() {
-      const box = document.getElementById("notesList"); box.innerHTML = "";
-      if (!notes.length) { box.innerHTML = `<div style="font-size:12px;color:var(--muted);text-align:center;padding:10px;">Abhi koi note save nahi hai.</div>`; return; }
-      notes.forEach((n, i) => {
-        const r = document.createElement("div"); r.className = "note-row";
-        r.innerHTML = `<span>${esc(n.text)}</span>`;
-        const b = document.createElement("button"); b.className = "clear-btn"; b.textContent = "Del";
-        b.onclick = () => { notes.splice(i, 1); safeWrite(STORAGE_NOTES, notes); renderNotes(); };
-        r.appendChild(b); box.appendChild(r);
-      });
-    }
+          cat << 'EOF' > native-app/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
 
-    async function handleSend(raw) {
-      const text = String(raw || "").trim();
-      if (!text) return;
-      textInput.value = "";
-      pushMsg({ role: "user", who: "Tum", text });
-      setOrbState("thinking");
-      const low = text.toLowerCase();
+          cat << 'EOF' > native-app/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.pawan.jarvisfriday"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.pawan.jarvisfriday.native"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 4
+                  versionName = "3.0-vosk"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+              packaging {
+                  resources {
+                      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+                  }
+              }
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("net.java.dev.jna:jna:5.15.0@aar")
+              implementation("com.alphacephei:vosk-android:0.3.47")
+          }
+          EOF
 
-      const wantF = /(friday|फ्राइडे|फ़्राइडे).*(pe|par|mode|on|switch|bula|chale|chalo|aao|lao|ban|activate)/i.test(low) || /(switch|change|go|shift|chale|chalo).*(friday|फ्राइडे|फ़्राइडे)/i.test(low);
-      const wantJ = /(jarvis|जार्विस).*(pe|par|mode|on|switch|bula|chale|chalo|aao|lao|ban|activate)/i.test(low) || /(switch|change|go|shift|chale|chalo).*(jarvis|जार्विस)/i.test(low);
-      if (wantF && !wantJ) {
-        switchMode("female");
-        const r = await callBackend("Friday, tum aa gayi ho. Ek short energetic line mein hello bolo.");
-        const rep = r ? r.reply : "Hey Pawan! Friday online hai! Bolo kya karna hai?";
-        pushMsg({ role: "ai", who: "FRIDAY", text: rep, audioUrl: r && r.audioUrl }); playVoice(r && r.audioUrl, rep); return;
-      }
-      if (wantJ && !wantF) {
-        switchMode("male");
-        const r = await callBackend("Jarvis, tum wapas online ho. Ek short classy line mein hello bolo.");
-        const rep = r ? r.reply : "Jarvis online, Pawan. Boliye kya kaam hai?";
-        pushMsg({ role: "ai", who: "JARVIS", text: rep, audioUrl: r && r.audioUrl }); playVoice(r && r.audioUrl, rep); return;
-      }
+          cat << 'EOF' > native-app/app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Jarvis Friday</string>
+          </resources>
+          EOF
 
-      if (low.includes("yaad rakhna") || low.includes("save karke rakh")) addNote(text);
+          cat << 'EOF' > native-app/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
-      // Voice/Text YouTube song & video search (English, Hinglish & Hindi Devanagari)
-      const ytMatch = text.match(/(?:youtube|यूट्यूब|yt)\s*(?:par|pe|mein|me|पर|पे|में)?\s*(.+?)\s*(?:search|bajao|chalao|play|dikhao|dhundo|lagao|सर्च|बजाओ|चलाओ|दिखाओ|ढूंढो|लगाओ)/i)
-        || text.match(/(?:play|search|bajao|chalao|lagao|सर्च|बजाओ|चलाओ)\s+(.+?)\s+(?:on|in|par|pe|पर|पे)\s+(?:youtube|यूट्यूब|yt)/i);
-      if (ytMatch && ytMatch[1]) {
-        let q = ytMatch[1].replace(/^(?:jakar|jaake|jake|ek|koi|zara|mera|जाकर|कोई|एक|गाना|song|video|वीडियो)\s+/gi, "").trim();
-        q = q.replace(/\s+(?:gana|song|video|karna|karo|kar do|lagao|bajao|गाना|वीडियो|करो|करना)$/gi, "").trim();
-        if (q.length >= 2) {
-          const act = { label: "YouTube Search", url: "https://www.youtube.com/results?search_query=" + encodeURIComponent(q) };
-          const isF = settings.voiceGender === "female";
-          const rep = isF ? `Lo ji, YouTube par "${q}" search kar diya! Chalo dekhte hain.` : `YouTube par "${q}" search kar raha hoon, Pawan.`;
-          pushMsg({ role: "ai", who: isF ? "FRIDAY" : "JARVIS", text: rep, action: act });
-          playVoice(null, rep);
-          window.open(act.url, "_blank", "noopener");
-          return;
-        }
-      }
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
+              </queries>
 
-      // Voice/Text Google search
-      const gMatch = text.match(/(?:google|गूगल)\s*(?:par|pe|mein|me|पर|पे|में)?\s*(.+?)\s*(?:search|dikhao|dhundo|batao|सर्च|दिखाओ|ढूंढो)/i);
-      if (gMatch && gMatch[1]) {
-        const q = gMatch[1].replace(/^(?:jakar|jaake|jake|जाकर)\s+/gi, "").trim();
-        if (q.length >= 2) {
-          const act = { label: "Google Search", url: "https://www.google.com/search?q=" + encodeURIComponent(q) };
-          const isF = settings.voiceGender === "female";
-          const rep = isF ? `Lo ji, Google par "${q}" search kar diya!` : `Google par "${q}" search kar raha hoon.`;
-          pushMsg({ role: "ai", who: isF ? "FRIDAY" : "JARVIS", text: rep, action: act });
-          playVoice(null, rep);
-          window.open(act.url, "_blank", "noopener");
-          return;
-        }
-      }
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
+                  android:usesCleartextTraffic="true">
 
-      // Direct App Launch (English + Hinglish + Hindi Devanagari)
-      const HI_APPS = {
-        "यूट्यूब": "youtube", "youtube": "youtube", "yt": "youtube",
-        "व्हाट्सएप": "whatsapp", "व्हाट्सऐप": "whatsapp", "whatsapp": "whatsapp",
-        "मैप्स": "maps", "मैप": "maps", "maps": "maps",
-        "फेसबुक": "facebook", "facebook": "facebook", "fb": "facebook",
-        "गूगल": "google", "google": "google",
-        "इंस्टाग्राम": "instagram", "instagram": "instagram",
-        "जीमेल": "gmail", "gmail": "gmail",
-        "टेलीग्राम": "telegram", "telegram": "telegram",
-        "स्पॉटीफाई": "spotify", "spotify": "spotify"
-      };
-      for (const alias of Object.keys(HI_APPS)) {
-        const k = HI_APPS[alias];
-        if (low.includes("open " + alias) || low.includes(alias + " khol") || low.includes(alias + " on") || low.includes(alias + " chalu") || low.includes(alias + " खोल") || low.includes(alias + " ऑन") || low.includes(alias + " चालू")) {
-          const isF = settings.voiceGender === "female";
-          const rep = isF ? `Lo ji, ${APP_LINKS[k].label} khol rahi hoon!` : `${APP_LINKS[k].label} khol raha hoon, Pawan.`;
-          pushMsg({ role: "ai", who: isF ? "FRIDAY" : "JARVIS", text: rep, action: APP_LINKS[k] });
-          playVoice(null, rep);
-          window.open(APP_LINKS[k].url, "_blank", "noopener");
-          return;
-        }
-      }
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
 
-      const res = await callBackend(text);
-      const who = settings.voiceGender === "female" ? "FRIDAY" : "JARVIS";
-      if (res) {
-        pushMsg({ role: "ai", who, text: res.reply, audioUrl: res.audioUrl, imageUrl: res.imageUrl, action: res.action });
-        playVoice(res.audioUrl, res.reply);
-      } else {
-        const off = settings.voiceGender === "female"
-          ? "Backend server abhi offline hai Pawan. Settings mein live URL update karo, ya Quick Launch cards use karo."
-          : "Backend server abhi offline hai, Pawan. Settings mein live URL update kijiye ya Quick Launch cards use kijiye.";
-        pushMsg({ role: "ai", who, text: off }); playVoice(null, off);
-      }
-    }
+                  <service
+                      android:name=".JarvisWakeService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="microphone" />
 
-    function toggleMic() {
-      stopVoice();
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { showToast("Voice mic browser mein supported nahi hai"); return; }
-      if (!recognition) {
-        recognition = new SR(); recognition.lang = "hi-IN"; recognition.interimResults = false;
-        recognition.onstart = () => { isListening = true; startLiveBtn.classList.add("live"); liveBtnText.textContent = "Listening..."; setOrbState("listening"); };
-        recognition.onresult = (e) => { const s = e.results[0]?.[0]?.transcript; if (s) handleSend(s); };
-        recognition.onend = () => { isListening = false; startLiveBtn.classList.remove("live"); liveBtnText.textContent = "Start Live"; if (orbState === "listening") setOrbState("idle"); };
-      }
-      if (isListening) recognition.stop(); else try { recognition.start(); } catch (e) {}
-    }
+                  <service
+                      android:name=".JarvisAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
 
-    pillJarvis.onclick = () => switchMode("male");
-    pillFriday.onclick = () => switchMode("female");
-    canvas.onclick = toggleMic;
-    startLiveBtn.onclick = toggleMic;
-    document.getElementById("sendBtn").onclick = () => handleSend(textInput.value);
-    textInput.addEventListener("keydown", (e) => { if (e.key === "Enter") handleSend(textInput.value); });
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/MainActivity.kt
+          package com.pawan.jarvisfriday
 
-    const toggleMute = () => { settings.voiceEnabled = !settings.voiceEnabled; safeWrite(STORAGE_SETTINGS, settings); if (!settings.voiceEnabled) stopVoice(); applyTheme(); showToast(settings.voiceEnabled ? "Voice ON" : "Voice Muted"); };
-    muteBtn.onclick = toggleMute; document.getElementById("dockMute").onclick = toggleMute;
+          import android.Manifest
+          import android.annotation.SuppressLint
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.webkit.*
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.app.ActivityCompat
+          import androidx.core.content.ContextCompat
 
-    document.getElementById("clearChatBtn").onclick = () => { chatHistory = []; safeWrite(STORAGE_CHAT, chatHistory); renderChat(); showToast("Chat cleared"); };
+          class MainActivity : AppCompatActivity() {
+              private lateinit var webView: WebView
 
-    document.querySelectorAll(".bcard[data-app]").forEach((b) => {
-      b.onclick = () => {
-        const app = APP_LINKS[b.dataset.app]; if (!app) return;
-        const who = settings.voiceGender === "female" ? "FRIDAY" : "JARVIS";
-        pushMsg({ role: "ai", who, text: `${app.label} open ${settings.voiceGender === "female" ? "kar rahi" : "kar raha"} hoon.`, action: app });
-        window.open(app.url, "_blank", "noopener");
-      };
-    });
-    document.getElementById("bentoTimer").onclick = () => { startTimer(300); pushMsg({ role: "ai", who: settings.voiceGender === "female" ? "FRIDAY" : "JARVIS", text: "5 minute ka timer start kar diya." }); };
-    document.getElementById("bentoImg").onclick = () => { textInput.value = "Image banao: "; textInput.focus(); showToast("Prompt likh ke Send dabao"); };
+              @SuppressLint("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  webView = WebView(this)
+                  setContentView(webView)
 
-    const sBack = document.getElementById("settingsBackdrop"), nBack = document.getElementById("notesBackdrop");
-    const openSettings = () => { document.getElementById("voiceGenderSelect").value = settings.voiceGender; document.getElementById("colabUrlInput").value = settings.backendUrl || DEFAULT_BACKEND_URL; sBack.classList.add("open"); };
-    document.getElementById("settingsBtn").onclick = openSettings; document.getElementById("dockSettings").onclick = openSettings;
-    document.getElementById("closeSettingsBtn").onclick = () => sBack.classList.remove("open");
-    document.getElementById("saveSettingsBtn").onclick = () => { settings.voiceGender = document.getElementById("voiceGenderSelect").value; settings.backendUrl = document.getElementById("colabUrlInput").value.trim(); safeWrite(STORAGE_SETTINGS, settings); applyTheme(); sBack.classList.remove("open"); showToast("Settings saved"); };
+                  val s = webView.settings
+                  s.javaScriptEnabled = true
+                  s.domStorageEnabled = true
+                  s.mediaPlaybackRequiresUserGesture = false
+                  s.allowFileAccess = true
 
-    const openNotes = () => { renderNotes(); nBack.classList.add("open"); };
-    document.getElementById("notesBtn").onclick = openNotes; document.getElementById("bentoNotes").onclick = openNotes;
-    document.getElementById("closeNotesBtn").onclick = () => nBack.classList.remove("open");
-    document.getElementById("addNoteBtn").onclick = () => { const i = document.getElementById("newNoteInput"); if (i.value.trim()) { addNote(i.value.trim()); i.value = ""; } };
-    sBack.onclick = (e) => { if (e.target === sBack) sBack.classList.remove("open"); };
-    nBack.onclick = (e) => { if (e.target === nBack) nBack.classList.remove("open"); };
+                  webView.webChromeClient = object : WebChromeClient() {
+                      override fun onPermissionRequest(request: PermissionRequest) {
+                          request.grant(request.resources)
+                      }
+                  }
+                  webView.webViewClient = object : WebViewClient() {
+                      override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                          val url = req.url.toString()
+                          if (url.startsWith("file://")) return false
+                          return try {
+                              startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                              true
+                          } catch (_: Exception) {
+                              false
+                          }
+                      }
+                  }
 
-    applyTheme();
-    renderChat();
-    renderNotes();
-  </script>
-</body>
-</html>
+                  webView.loadUrl("file:///android_asset/index.html")
+                  requestAllPermissions()
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                      startWakeService(JarvisWakeService.ACTION_PAUSE_MIC)
+                  }
+              }
+
+              override fun onPause() {
+                  super.onPause()
+                  if (!JarvisWakeService.stoppedByUser &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                  ) {
+                      startWakeService(JarvisWakeService.ACTION_RESUME_MIC)
+                  }
+              }
+
+              private fun requestAllPermissions() {
+                  val needed = mutableListOf<String>()
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      needed.add(Manifest.permission.RECORD_AUDIO)
+                  }
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                      needed.add(Manifest.permission.CAMERA)
+                  }
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                      needed.add(Manifest.permission.READ_CONTACTS)
+                  }
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      needed.add(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+                  if (needed.isNotEmpty()) {
+                      ActivityCompat.requestPermissions(this, needed.toTypedArray(), 101)
+                  } else {
+                      startWakeService()
+                  }
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                      startWakeService()
+                  }
+              }
+
+              private fun startWakeService(actionName: String? = null) {
+                  val svc = Intent(this, JarvisWakeService::class.java)
+                  if (actionName != null) svc.action = actionName
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      startForegroundService(svc)
+                  } else {
+                      startService(svc)
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/JarvisWakeService.kt
+          package com.pawan.jarvisfriday
+
+          import android.Manifest
+          import android.app.*
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.content.pm.ServiceInfo
+          import android.hardware.camera2.CameraManager
+          import android.media.AudioManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import android.provider.AlarmClock
+          import android.provider.ContactsContract
+          import android.speech.tts.TextToSpeech
+          import androidx.core.app.NotificationCompat
+          import androidx.core.content.ContextCompat
+          import org.json.JSONObject
+          import org.vosk.Model
+          import org.vosk.Recognizer
+          import org.vosk.android.RecognitionListener
+          import org.vosk.android.SpeechService
+          import org.vosk.android.StorageService
+          import java.util.Locale
+
+          class JarvisWakeService : Service(), TextToSpeech.OnInitListener, RecognitionListener {
+              companion object {
+                  const val ACTION_STOP = "com.pawan.jarvisfriday.ACTION_STOP"
+                  const val ACTION_PAUSE_MIC = "com.pawan.jarvisfriday.ACTION_PAUSE_MIC"
+                  const val ACTION_RESUME_MIC = "com.pawan.jarvisfriday.ACTION_RESUME_MIC"
+                  @Volatile var stoppedByUser = false
+              }
+
+              private val handler = Handler(Looper.getMainLooper())
+              private var model: Model? = null
+              private var speechService: SpeechService? = null
+              private var tts: TextToSpeech? = null
+              private var awaitingCommand = false
+              private var activeMode = "male" // male=Jarvis, female=Friday
+              private var isStopping = false
+              private var isPausedForApp = false
+              private var ignoreUntilMs = 0L
+              private var lastWakeTime = 0L
+              private val channelId = "jarvis_wake_channel"
+
+              override fun onCreate() {
+                  super.onCreate()
+                  createNotificationChannel()
+                  val notif = buildNotification("Loading silent offline wake engine...")
+                  if (Build.VERSION.SDK_INT >= 30) {
+                      startForeground(1, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+                  } else {
+                      startForeground(1, notif)
+                  }
+                  tts = TextToSpeech(this, this)
+                  initVoskModel()
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  when (intent?.action) {
+                      ACTION_STOP -> {
+                          stoppedByUser = true
+                          stopFromBackground(speakMsg = false)
+                          return START_NOT_STICKY
+                      }
+                      ACTION_PAUSE_MIC -> {
+                          stoppedByUser = false
+                          isStopping = false
+                          isPausedForApp = true
+                          awaitingCommand = false
+                          pauseMicOnly()
+                          updateNotif("App Open • Mic Free for Live Chat")
+                          return START_STICKY
+                      }
+                      ACTION_RESUME_MIC -> {
+                          stoppedByUser = false
+                          isStopping = false
+                          isPausedForApp = false
+                          if (model != null) {
+                              updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
+                              startSilentListening()
+                          }
+                          return START_STICKY
+                      }
+                  }
+                  stoppedByUser = false
+                  isStopping = false
+                  if (!isPausedForApp && speechService == null && model != null) {
+                      startSilentListening()
+                  }
+                  return START_STICKY
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts?.language = Locale("hi", "IN")
+                  }
+              }
+
+              private fun initVoskModel() {
+                  StorageService.unpack(
+                      this,
+                      "model-en-in",
+                      "model",
+                      { loadedModel: Model ->
+                          model = loadedModel
+                          if (isPausedForApp) {
+                              updateNotif("App Open • Mic Free for Live Chat")
+                          } else {
+                              updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
+                              startSilentListening()
+                          }
+                      },
+                      { _: Exception ->
+                          updateNotif("Wake model load error")
+                      }
+                  )
+              }
+
+              private fun pauseMicOnly() {
+                  try {
+                      speechService?.stop()
+                      speechService?.shutdown()
+                  } catch (_: Exception) {}
+                  speechService = null
+              }
+
+              private fun startSilentListening() {
+                  val m = model ?: return
+                  if (isStopping || isPausedForApp) return
+                  pauseMicOnly()
+                  try {
+                      val rec = Recognizer(m, 16000.0f)
+                      speechService = SpeechService(rec, 16000.0f)
+                      speechService?.startListening(this)
+                  } catch (_: Exception) {
+                      updateNotif("Mic busy — turn off Hey Google if blocked")
+                  }
+              }
+
+              private fun speak(msg: String, echoGuardMs: Long = 2200L) {
+                  ignoreUntilMs = System.currentTimeMillis() + echoGuardMs
+                  tts?.setPitch(if (activeMode == "female") 1.15f else 0.90f)
+                  tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "jf_utterance")
+              }
+
+              private fun stopFromBackground(speakMsg: Boolean) {
+                  isStopping = true
+                  try {
+                      speechService?.stop()
+                      speechService?.shutdown()
+                  } catch (_: Exception) {}
+                  speechService = null
+                  if (speakMsg) {
+                      speak(
+                          if (activeMode == "female")
+                              "Theek hai Pawan, main background se hat rahi hoon. Dobara app khol lena!"
+                          else
+                              "Theek hai Pawan, main background se hat raha hoon. Dobara app khol lena."
+                      )
+                  }
+                  handler.postDelayed({
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                          stopForeground(STOP_FOREGROUND_REMOVE)
+                      } else {
+                          @Suppress("DEPRECATION")
+                          stopForeground(true)
+                      }
+                      stopSelf()
+                  }, if (speakMsg) 2200 else 100)
+              }
+
+              override fun onPartialResult(hypothesis: String?) {
+                  if (isStopping || isPausedForApp || awaitingCommand || hypothesis.isNullOrBlank()) return
+                  if (System.currentTimeMillis() < ignoreUntilMs) return
+                  val text = extractText(hypothesis, "partial")
+                  checkWakeWord(text)
+              }
+
+              override fun onResult(hypothesis: String?) {
+                  if (isStopping || isPausedForApp || hypothesis.isNullOrBlank()) return
+                  if (System.currentTimeMillis() < ignoreUntilMs) return
+                  val text = extractText(hypothesis, "text")
+                  if (text.isBlank()) return
+                  handleSpoken(text)
+              }
+
+              override fun onFinalResult(hypothesis: String?) {
+                  onResult(hypothesis)
+              }
+
+              override fun onError(e: Exception?) {
+                  if (!isStopping) handler.postDelayed({ startSilentListening() }, 1500)
+              }
+
+              override fun onTimeout() {}
+
+              private fun extractText(jsonStr: String, key: String): String {
+                  return try {
+                      JSONObject(jsonStr).optString(key, "").lowercase(Locale.ROOT).trim()
+                  } catch (_: Exception) {
+                      ""
+                  }
+              }
+
+              private fun checkWakeWord(low: String) {
+                  val now = System.currentTimeMillis()
+                  if (now - lastWakeTime < 3000) return
+                  val heardFriday = low.contains("friday") || low.contains("fry day")
+                  val heardJarvis = low.contains("jarvis") || low.contains("jar wish") || low.contains("service")
+                  if (heardFriday || (heardJarvis && low.contains("jar"))) {
+                      lastWakeTime = now
+                      activeMode = if (heardFriday) "female" else "male"
+                      awaitingCommand = true
+                      updateNotif(if (activeMode == "female") "Friday listening... bolo!" else "Jarvis listening... bolo!")
+                      speak(
+                          if (activeMode == "female")
+                              "Arre hey Pawan! Friday sun rahi hai, bolo kya kaam hai?"
+                          else
+                              "Haan Pawan, Jarvis sun raha hai. Bolo kya kaam hai?",
+                          echoGuardMs = 2600L
+                      )
+                      handler.postDelayed({
+                          if (awaitingCommand) {
+                              awaitingCommand = false
+                              updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
+                          }
+                      }, 12000)
+                  }
+              }
+
+              private fun setTorch(on: Boolean): Boolean {
+                  return try {
+                      val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                      val id = cm.cameraIdList.firstOrNull() ?: return false
+                      cm.setTorchMode(id, on)
+                      true
+                  } catch (_: Exception) {
+                      false
+                  }
+              }
+
+              private fun findContactNumber(nameQuery: String): Pair<String, String>? {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                      return null
+                  }
+                  val q = nameQuery.trim().lowercase(Locale.ROOT)
+                  if (q.length < 2) return null
+                  val cursor = contentResolver.query(
+                      ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                      arrayOf(
+                          ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                          ContactsContract.CommonDataKinds.Phone.NUMBER
+                      ),
+                      null, null, null
+                  ) ?: return null
+                  cursor.use {
+                      while (it.moveToNext()) {
+                          val name = it.getString(0) ?: continue
+                          val num = it.getString(1) ?: continue
+                          if (name.lowercase(Locale.ROOT).contains(q)) {
+                              return Pair(name, num.replace(Regex("[^+0-9]"), ""))
+                          }
+                      }
+                  }
+                  return null
+              }
+
+              private fun openInstalledAppByName(spokenQuery: String): String? {
+                  val target = spokenQuery
+                      .replace(Regex("open|launch|start|kholo|kolo|khol|khul|chalu|chalao|karo|kar|do|app|bhai|please|the"), "")
+                      .trim()
+                  if (target.length < 2) return null
+
+                  val pm = packageManager
+                  val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                      addCategory(Intent.CATEGORY_LAUNCHER)
+                  }
+                  val apps = pm.queryIntentActivities(mainIntent, 0)
+                  var bestPkg: String? = null
+                  var bestLabel: String? = null
+
+                  for (ri in apps) {
+                      val label = ri.loadLabel(pm).toString().trim()
+                      val lowLabel = label.lowercase(Locale.ROOT)
+                      if (lowLabel == target) {
+                          bestPkg = ri.activityInfo.packageName
+                          bestLabel = label
+                          break
+                      }
+                      if (bestPkg == null && (lowLabel.contains(target) || target.contains(lowLabel))) {
+                          bestPkg = ri.activityInfo.packageName
+                          bestLabel = label
+                      }
+                  }
+
+                  if (bestPkg != null) {
+                      val launch = pm.getLaunchIntentForPackage(bestPkg)
+                      if (launch != null) {
+                          launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          startActivity(launch)
+                          return bestLabel
+                      }
+                  }
+                  return null
+              }
+
+              private fun setMediaVolumePercent(percent: Int) {
+                  val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                  val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                  val clamped = percent.coerceIn(0, 100)
+                  val target = (max * clamped) / 100
+                  am.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI)
+              }
+
+              private fun handleSpoken(low: String) {
+                  // Stardive-style zero-latency local commands (no AI needed)
+                  val quick = LocalCommand.parse(low)
+                  if (quick == LocalAction.HOME) {
+                      if (JarvisAccessibilityService.instance?.performHome() == true) {
+                          speak("Home screen par aa gaya.")
+                      }
+                      return
+                  }
+                  if (quick == LocalAction.BACK) {
+                      if (JarvisAccessibilityService.instance?.performBack() == true) {
+                          speak("Peeche aa gaya.")
+                      }
+                      return
+                  }
+                  if (quick == LocalAction.SCROLL_DOWN) {
+                      JarvisAccessibilityService.instance?.scrollScreen(true)
+                      return
+                  }
+                  if (quick == LocalAction.SCROLL_UP) {
+                      JarvisAccessibilityService.instance?.scrollScreen(false)
+                      return
+                  }
+                  if (quick == LocalAction.READ_SCREEN) {
+                      val txt = JarvisAccessibilityService.instance?.readVisibleText() ?: ""
+                      if (txt.isNotBlank()) speak(txt, echoGuardMs = 3500L)
+                      else speak("Accessibility service settings se on karo, Pawan.")
+                      return
+                  }
+
+                  // Stop background anytime
+                  if (low.contains("stop listening") || low.contains("sleep") ||
+                      low.contains("background off") || low.contains("background band") ||
+                      low.contains("hat jao") || low.contains("so jao")) {
+                      stopFromBackground(speakMsg = true)
+                      return
+                  }
+
+                  if (!awaitingCommand) {
+                      checkWakeWord(low)
+                      return
+                  }
+
+                  // Ignore echoing wake phrase itself
+                  if (low == "hey jarvis" || low == "jarvis" || low == "hey friday" || low == "friday") return
+
+                  awaitingCommand = false
+                  updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
+
+                  when {
+                      (low.contains("whatsapp") || low.contains("what's up")) &&
+                          (low.contains("message") || low.contains("send") || low.contains("text") || low.contains("likho") || low.contains("bhejo")) -> {
+                          val m = Regex("(?:to|ko)\\s+([a-z0-9 ]+?)\\s+(?:saying|message|text|ki)?\\s*(.+)").find(low)
+                          if (m != null) {
+                              val contact = findContactNumber(m.groupValues[1])
+                              if (contact != null) {
+                                  var num = contact.second
+                                  if (num.length == 10 && !num.startsWith("+")) num = "91$num"
+                                  val msg = m.groupValues[2].trim()
+                                  speak("WhatsApp chat ready hai.")
+                                  openUrl("https://api.whatsapp.com/send?phone=${num.replace("+", "")}&text=${Uri.encode(msg)}")
+                              } else {
+                                  openUrl("https://api.whatsapp.com/")
+                              }
+                          } else {
+                              openUrl("https://api.whatsapp.com/")
+                          }
+                      }
+                      low.contains("call") || low.contains("dial") -> {
+                          val digits = low.replace(Regex("[^0-9+]"), "")
+                          if (digits.length >= 6) {
+                              speak("Dial kar raha hoon.")
+                              openUrl("tel:$digits")
+                          } else {
+                              val targetName = low.replace(Regex("call|dial|phone|lagao|karo|to"), "").trim()
+                              val contact = findContactNumber(targetName)
+                              if (contact != null) {
+                                  speak("${contact.first} ko call dial kar raha hoon.")
+                                  openUrl("tel:${contact.second}")
+                              } else {
+                                  openUrl("tel:")
+                              }
+                          }
+                      }
+                      low.contains("volume") || low.contains("awaz") || low.contains("sound") || low.contains("mute") -> {
+                          val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                          val pct = Regex("(\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
+                          when {
+                              low.contains("mute") || low.contains("zero") -> {
+                                  setMediaVolumePercent(0)
+                                  speak("Volume mute kar diya.")
+                              }
+                              low.contains("full") || low.contains("max") -> {
+                                  setMediaVolumePercent(100)
+                                  speak("Volume full kar diya.")
+                              }
+                              pct != null -> {
+                                  setMediaVolumePercent(pct)
+                                  speak("Volume $pct percent kar diya.")
+                              }
+                              low.contains("badhao") || low.contains("increase") || low.contains("up") -> {
+                                  am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                                  speak("Volume badha diya.")
+                              }
+                              else -> {
+                                  am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                                  speak("Volume kam kar diya.")
+                              }
+                          }
+                      }
+                      low.contains("flashlight") || low.contains("torch") || low.contains("light") -> {
+                          val turnOff = low.contains("off") || low.contains("band") || low.contains("stop")
+                          setTorch(!turnOff)
+                          speak(if (turnOff) "Flashlight band kar di." else "Flashlight on kar di.")
+                      }
+                      low.contains("youtube") || low.contains("you tube") || low.contains("u tube") -> {
+                          val q = low.replace(Regex("youtube|you tube|u tube|open|launch|kholo|kolo|khol|khul|on|search|play|song|video|music|chalao|bajao|for|karo|bhai"), "").trim()
+                          if (low.contains("search") || low.contains("play") || low.contains("song") || low.contains("video") || low.contains("music") || low.contains("chalao") || low.contains("bajao")) {
+                              val url = if (q.length >= 2)
+                                  "https://www.youtube.com/results?search_query=${Uri.encode(q)}"
+                              else
+                                  "https://www.youtube.com/"
+                              speak(if (activeMode == "female") "Lo ji, YouTube par search karke play kar rahi hoon!" else "YouTube par search karke play kar raha hoon.")
+                              openUrl(url)
+                              if (q.length >= 2) {
+                                  JarvisAccessibilityService.instance?.scheduleYouTubeFirstVideoTap()
+                              }
+                          } else {
+                              val ytIntent = packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+                              if (ytIntent != null) {
+                                  ytIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                  startActivity(ytIntent)
+                              } else {
+                                  openUrl("https://www.youtube.com/")
+                              }
+                              speak(if (activeMode == "female") "Lo ji, YouTube khol rahi hoon!" else "YouTube khol raha hoon.")
+                          }
+                      }
+                      low.contains("google") && low.contains("search") -> {
+                          val q = low.replace(Regex("google|on|search|for|karo"), "").trim()
+                          speak("Google par search kar raha hoon.")
+                          openUrl("https://www.google.com/search?q=${Uri.encode(q)}")
+                      }
+                      low.contains("timer") -> {
+                          val m = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 5
+                          val sec = if (low.contains("second") || low.contains("sec")) m else m * 60
+                          try {
+                              val i = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                                  putExtra(AlarmClock.EXTRA_LENGTH, sec)
+                                  putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                              }
+                              startActivity(i)
+                              speak("Timer set kar diya.")
+                          } catch (_: Exception) {}
+                      }
+                      low.contains("open") || low.contains("launch") || low.contains("start") ||
+                          low.contains("kholo") || low.contains("kolo") || low.contains("khol") ||
+                          low.contains("khul") || low.contains("chalu") || low.contains("chalao") -> {
+                          val opened = openInstalledAppByName(low)
+                          if (opened != null) {
+                              speak(if (activeMode == "female") "Lo ji, $opened khol rahi hoon!" else "$opened khol raha hoon.")
+                          } else {
+                              speak("Ye app phone mein nahi mila, Pawan.")
+                          }
+                      }
+                      else -> {
+                          val directAlias = when {
+                              low.contains("whatsapp") || low.contains("whats app") || low.contains("what's up") -> "whatsapp"
+                              low.contains("instagram") || low.contains("insta") -> "instagram"
+                              low.contains("facebook") || low.contains("face book") -> "facebook"
+                              low.contains("maps") || low.contains("map") -> "maps"
+                              low.contains("chrome") -> "chrome"
+                              low.contains("camera") -> "camera"
+                              low.contains("gallery") || low.contains("photos") -> "gallery"
+                              low.contains("settings") -> "settings"
+                              low.contains("calculator") -> "calculator"
+                              low.contains("play store") -> "play store"
+                              low.contains("spotify") -> "spotify"
+                              low.contains("google") -> "google"
+                              else -> null
+                          }
+                          val opened = if (directAlias != null) openInstalledAppByName(directAlias) else null
+                          if (opened != null) {
+                              speak(if (activeMode == "female") "Lo ji, $opened khol rahi hoon!" else "$opened khol raha hoon.")
+                          } else if (low.split(" ").size >= 2) {
+                              speak("Suna nahi Pawan, dobara bolo.")
+                          }
+                      }
+                  }
+              }
+
+              private fun openUrl(url: String) {
+                  try {
+                      val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      }
+                      startActivity(i)
+                  } catch (_: Exception) {}
+              }
+
+              private fun createNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(
+                          channelId,
+                          "Jarvis Friday Silent Wake",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+                  }
+              }
+
+              private fun updateNotif(text: String) {
+                  getSystemService(NotificationManager::class.java).notify(1, buildNotification(text))
+              }
+
+              private fun buildNotification(text: String): Notification {
+                  val pi = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java),
+                      PendingIntent.FLAG_IMMUTABLE
+                  )
+                  val stopIntent = Intent(this, JarvisWakeService::class.java).apply { action = ACTION_STOP }
+                  val stopPi = PendingIntent.getService(
+                      this, 1, stopIntent,
+                      PendingIntent.FLAG_IMMUTABLE
+                  )
+                  return NotificationCompat.Builder(this, channelId)
+                      .setContentTitle("Jarvis & Friday Active")
+                      .setContentText(text)
+                      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                      .setContentIntent(pi)
+                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "STOP", stopPi)
+                      .setOngoing(true)
+                      .build()
+              }
+
+              override fun onDestroy() {
+                  isStopping = true
+                  try { speechService?.stop(); speechService?.shutdown() } catch (_: Exception) {}
+                  try { model?.close() } catch (_: Exception) {}
+                  try { tts?.shutdown() } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          mkdir -p native-app/app/src/main/res/xml
+
+          cat << 'EOF' > native-app/app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:notificationTimeout="120" />
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/LocalCommand.kt
+          package com.pawan.jarvisfriday
+
+          // Ported from Stardive Core/AgentLoop/LocalCommand.swift + Hinglish/Hindi instant actions
+          enum class LocalAction {
+              STOP, HOME, BACK, SCROLL_DOWN, SCROLL_UP, READ_SCREEN
+          }
+
+          object LocalCommand {
+              private val filler = setOf(
+                  "please", "ok", "okay", "now", "just", "um", "uh",
+                  "bhai", "yaar", "zara", "thoda", "ab", "please"
+              )
+
+              fun normalised(utterance: String): String {
+                  val out = mutableListOf<String>()
+                  val tokens = utterance.lowercase()
+                      .replace("'", "")
+                      .replace("\u2019", "")
+                      .split(Regex("[^a-z0-9]+"))
+                      .filter { it.isNotEmpty() }
+                  for (w in tokens) {
+                      if (w in filler) continue
+                      if (out.isNotEmpty() && out.last() == w) continue
+                      out.add(w)
+                  }
+                  return out.joinToString(" ")
+              }
+
+              fun parse(utterance: String): LocalAction? {
+                  return when (normalised(utterance)) {
+                      "stop", "stop it", "cancel", "cancel it", "cancel that", "never mind", "nevermind", "ruk jao", "ruko", "band karo" -> LocalAction.STOP
+                      "home", "go home", "ghar jao", "home screen" -> LocalAction.HOME
+                      "back", "go back", "peeche jao", "piche jao" -> LocalAction.BACK
+                      "scroll down", "neeche karo", "niche karo", "down" -> LocalAction.SCROLL_DOWN
+                      "scroll up", "upar karo", "up" -> LocalAction.SCROLL_UP
+                      "read screen", "screen padho", "kya likha hai" -> LocalAction.READ_SCREEN
+                      else -> null
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/RiskGate.kt
+          package com.pawan.jarvisfriday
+
+          // Ported from Stardive Core/AgentLoop/RiskGate.swift
+          object RiskGate {
+              private val committingWords = setOf(
+                  "send", "resend", "post", "repost", "reply", "tweet", "retweet",
+                  "publish", "submit", "pay", "buy", "purchase", "subscribe",
+                  "donate", "checkout", "transfer", "confirm", "order"
+              )
+              private val deletingWords = setOf("delete", "remove", "erase", "trash")
+
+              fun isRiskyLabel(label: String?): Boolean {
+                  if (label.isNullOrBlank()) return false
+                  val words = label.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+                  if (words.size > 6) return false
+                  return words.any { it in committingWords || it in deletingWords }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/JarvisAccessibilityService.kt
+          package com.pawan.jarvisfriday
+
+          import android.accessibilityservice.AccessibilityService
+          import android.accessibilityservice.GestureDescription
+          import android.graphics.Path
+          import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+
+          // Native Android equivalent of Stardive's iCTRL screen reader & auto-tapper (no Mac/cable needed)
+          class JarvisAccessibilityService : AccessibilityService() {
+              companion object {
+                  @Volatile var instance: JarvisAccessibilityService? = null
+              }
+
+              private val handler = Handler(Looper.getMainLooper())
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  instance = this
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  if (instance === this) instance = null
+                  super.onDestroy()
+              }
+
+              fun performHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+
+              fun performBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+
+              fun scrollScreen(scrollDown: Boolean): Boolean {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+                  val dm = resources.displayMetrics
+                  val x = dm.widthPixels * 0.5f
+                  val startY = dm.heightPixels * (if (scrollDown) 0.72f else 0.30f)
+                  val endY = dm.heightPixels * (if (scrollDown) 0.25f else 0.78f)
+                  val path = Path().apply {
+                      moveTo(x, startY)
+                      lineTo(x, endY)
+                  }
+                  val stroke = GestureDescription.StrokeDescription(path, 0, 260)
+                  val gesture = GestureDescription.Builder().addStroke(stroke).build()
+                  return dispatchGesture(gesture, null, null)
+              }
+
+              fun readVisibleText(maxChars: Int = 220): String {
+                  val root = rootInActiveWindow ?: return ""
+                  val parts = mutableListOf<String>()
+                  collectText(root, parts)
+                  return parts.distinct().joinToString(". ").take(maxChars)
+              }
+
+              private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+                  if (node == null || out.size >= 14) return
+                  val t = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+                  if (t.length in 3..80 && !t.equals("null", true)) {
+                      out.add(t)
+                  }
+                  for (i in 0 until node.childCount) {
+                      collectText(node.getChild(i), out)
+                  }
+              }
+
+              // Wait briefly after YouTube search opens, then safely tap the first video result
+              fun scheduleYouTubeFirstVideoTap() {
+                  handler.postDelayed({
+                      try {
+                          val root = rootInActiveWindow ?: return@postDelayed
+                          tapFirstSafeVideo(root)
+                      } catch (_: Exception) {}
+                  }, 2400L)
+              }
+
+              private fun tapFirstSafeVideo(root: AccessibilityNodeInfo): Boolean {
+                  val queue = ArrayDeque<AccessibilityNodeInfo>()
+                  queue.add(root)
+                  val dm = resources.displayMetrics
+                  val minY = (dm.heightPixels * 0.16f).toInt()
+                  val maxY = (dm.heightPixels * 0.78f).toInt()
+                  val rect = android.graphics.Rect()
+                  while (queue.isNotEmpty()) {
+                      val n = queue.removeFirst()
+                      val desc = n.contentDescription?.toString() ?: ""
+                      val txt = n.text?.toString() ?: ""
+                      val combined = (desc + " " + txt).trim()
+                      if (n.isClickable && combined.length > 15 && !RiskGate.isRiskyLabel(combined)) {
+                          n.getBoundsInScreen(rect)
+                          if (rect.top in minY..maxY && rect.height() > 120) {
+                              val low = combined.lowercase()
+                              if (!low.contains("sponsored") && !low.contains("ad ·") && !low.contains("subscribe")) {
+                                  return n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                              }
+                          }
+                      }
+                      for (i in 0 until n.childCount) {
+                          n.getChild(i)?.let { queue.add(it) }
+                      }
+                  }
+                  return false
+              }
+          }
+          EOF
+
+      - name: Build Native Debug APK (with Offline Vosk)
+        working-directory: native-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-friday-native-apk
+          path: native-app/app/build/outputs/apk/debug/app-debug.apk
