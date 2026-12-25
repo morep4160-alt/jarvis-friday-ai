@@ -694,7 +694,7 @@ jobs:
                       }
                       low.contains("volume") || low.contains("awaz") || low.contains("sound") || low.contains("mute") -> {
                           val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                          val pct = Regex("(\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
+                          val pct = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
                           when {
                               low.contains("mute") || low.contains("zero") -> {
                                   setMediaVolumePercent(0)
