@@ -1,4 +1,4 @@
-name: Build Native Jarvis Friday APK (Silent Vosk Wake)
+name: Build Native Jarvis Friday APK (Vosk v3.1 Fixed)
 
 on:
   workflow_dispatch:
@@ -218,7 +218,16 @@ jobs:
               override fun onResume() {
                   super.onResume()
                   if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                      startWakeService()
+                      startWakeService(JarvisWakeService.ACTION_PAUSE_MIC)
+                  }
+              }
+
+              override fun onPause() {
+                  super.onPause()
+                  if (!JarvisWakeService.stoppedByUser &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                  ) {
+                      startWakeService(JarvisWakeService.ACTION_RESUME_MIC)
                   }
               }
 
@@ -252,8 +261,9 @@ jobs:
                   }
               }
 
-              private fun startWakeService() {
+              private fun startWakeService(actionName: String? = null) {
                   val svc = Intent(this, JarvisWakeService::class.java)
+                  if (actionName != null) svc.action = actionName
                   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                       startForegroundService(svc)
                   } else {
@@ -294,6 +304,9 @@ jobs:
           class JarvisWakeService : Service(), TextToSpeech.OnInitListener, RecognitionListener {
               companion object {
                   const val ACTION_STOP = "com.pawan.jarvisfriday.ACTION_STOP"
+                  const val ACTION_PAUSE_MIC = "com.pawan.jarvisfriday.ACTION_PAUSE_MIC"
+                  const val ACTION_RESUME_MIC = "com.pawan.jarvisfriday.ACTION_RESUME_MIC"
+                  @Volatile var stoppedByUser = false
               }
 
               private val handler = Handler(Looper.getMainLooper())
@@ -303,6 +316,8 @@ jobs:
               private var awaitingCommand = false
               private var activeMode = "male" // male=Jarvis, female=Friday
               private var isStopping = false
+              private var isPausedForApp = false
+              private var ignoreUntilMs = 0L
               private var lastWakeTime = 0L
               private val channelId = "jarvis_wake_channel"
 
@@ -320,12 +335,35 @@ jobs:
               }
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-                  if (intent?.action == ACTION_STOP) {
-                      stopFromBackground(speakMsg = false)
-                      return START_NOT_STICKY
+                  when (intent?.action) {
+                      ACTION_STOP -> {
+                          stoppedByUser = true
+                          stopFromBackground(speakMsg = false)
+                          return START_NOT_STICKY
+                      }
+                      ACTION_PAUSE_MIC -> {
+                          stoppedByUser = false
+                          isStopping = false
+                          isPausedForApp = true
+                          awaitingCommand = false
+                          pauseMicOnly()
+                          updateNotif("App Open • Mic Free for Live Chat")
+                          return START_STICKY
+                      }
+                      ACTION_RESUME_MIC -> {
+                          stoppedByUser = false
+                          isStopping = false
+                          isPausedForApp = false
+                          if (model != null) {
+                              updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
+                              startSilentListening()
+                          }
+                          return START_STICKY
+                      }
                   }
+                  stoppedByUser = false
                   isStopping = false
-                  if (speechService == null && model != null) {
+                  if (!isPausedForApp && speechService == null && model != null) {
                       startSilentListening()
                   }
                   return START_STICKY
@@ -346,8 +384,12 @@ jobs:
                       "model",
                       { loadedModel: Model ->
                           model = loadedModel
-                          updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
-                          startSilentListening()
+                          if (isPausedForApp) {
+                              updateNotif("App Open • Mic Free for Live Chat")
+                          } else {
+                              updateNotif("Silent Wake ON • Say 'Hey Jarvis' / 'Hey Friday'")
+                              startSilentListening()
+                          }
                       },
                       { _: Exception ->
                           updateNotif("Wake model load error")
@@ -355,13 +397,18 @@ jobs:
                   )
               }
 
-              private fun startSilentListening() {
-                  val m = model ?: return
-                  if (isStopping) return
+              private fun pauseMicOnly() {
                   try {
                       speechService?.stop()
                       speechService?.shutdown()
                   } catch (_: Exception) {}
+                  speechService = null
+              }
+
+              private fun startSilentListening() {
+                  val m = model ?: return
+                  if (isStopping || isPausedForApp) return
+                  pauseMicOnly()
                   try {
                       val rec = Recognizer(m, 16000.0f)
                       speechService = SpeechService(rec, 16000.0f)
@@ -371,7 +418,8 @@ jobs:
                   }
               }
 
-              private fun speak(msg: String) {
+              private fun speak(msg: String, echoGuardMs: Long = 2200L) {
+                  ignoreUntilMs = System.currentTimeMillis() + echoGuardMs
                   tts?.setPitch(if (activeMode == "female") 1.15f else 0.90f)
                   tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "jf_utterance")
               }
@@ -403,13 +451,15 @@ jobs:
               }
 
               override fun onPartialResult(hypothesis: String?) {
-                  if (isStopping || awaitingCommand || hypothesis.isNullOrBlank()) return
+                  if (isStopping || isPausedForApp || awaitingCommand || hypothesis.isNullOrBlank()) return
+                  if (System.currentTimeMillis() < ignoreUntilMs) return
                   val text = extractText(hypothesis, "partial")
                   checkWakeWord(text)
               }
 
               override fun onResult(hypothesis: String?) {
-                  if (isStopping || hypothesis.isNullOrBlank()) return
+                  if (isStopping || isPausedForApp || hypothesis.isNullOrBlank()) return
+                  if (System.currentTimeMillis() < ignoreUntilMs) return
                   val text = extractText(hypothesis, "text")
                   if (text.isBlank()) return
                   handleSpoken(text)
@@ -447,7 +497,8 @@ jobs:
                           if (activeMode == "female")
                               "Arre hey Pawan! Friday sun rahi hai, bolo kya kaam hai?"
                           else
-                              "Haan Pawan, Jarvis sun raha hai. Bolo kya kaam hai?"
+                              "Haan Pawan, Jarvis sun raha hai. Bolo kya kaam hai?",
+                          echoGuardMs = 2600L
                       )
                       handler.postDelayed({
                           if (awaitingCommand) {
@@ -497,7 +548,7 @@ jobs:
 
               private fun openInstalledAppByName(spokenQuery: String): String? {
                   val target = spokenQuery
-                      .replace(Regex("open|launch|start|kholo|khol|chalu|karo|kar|do|app|bhai|please|the"), "")
+                      .replace(Regex("open|launch|start|kholo|kolo|khol|khul|chalu|chalao|karo|kar|do|app|bhai|please|the"), "")
                       .trim()
                   if (target.length < 2) return null
 
@@ -594,14 +645,25 @@ jobs:
                           setTorch(!turnOff)
                           speak(if (turnOff) "Flashlight band kar di." else "Flashlight on kar di.")
                       }
-                      low.contains("youtube") && (low.contains("search") || low.contains("play") || low.contains("song") || low.contains("video") || low.contains("music")) -> {
-                          val q = low.replace(Regex("youtube|on|search|play|song|video|music|for|karo"), "").trim()
-                          val url = if (q.length >= 2)
-                              "https://www.youtube.com/results?search_query=${Uri.encode(q)}"
-                          else
-                              "https://www.youtube.com/"
-                          speak(if (activeMode == "female") "Lo ji, YouTube khol rahi hoon!" else "YouTube par search kar raha hoon.")
-                          openUrl(url)
+                      low.contains("youtube") || low.contains("you tube") || low.contains("u tube") -> {
+                          val q = low.replace(Regex("youtube|you tube|u tube|open|launch|kholo|kolo|khol|khul|on|search|play|song|video|music|chalao|bajao|for|karo|bhai"), "").trim()
+                          if (low.contains("search") || low.contains("play") || low.contains("song") || low.contains("video") || low.contains("music") || low.contains("chalao") || low.contains("bajao")) {
+                              val url = if (q.length >= 2)
+                                  "https://www.youtube.com/results?search_query=${Uri.encode(q)}"
+                              else
+                                  "https://www.youtube.com/"
+                              speak(if (activeMode == "female") "Lo ji, YouTube par search kar rahi hoon!" else "YouTube par search kar raha hoon.")
+                              openUrl(url)
+                          } else {
+                              val ytIntent = packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+                              if (ytIntent != null) {
+                                  ytIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                  startActivity(ytIntent)
+                              } else {
+                                  openUrl("https://www.youtube.com/")
+                              }
+                              speak(if (activeMode == "female") "Lo ji, YouTube khol rahi hoon!" else "YouTube khol raha hoon.")
+                          }
                       }
                       low.contains("google") && low.contains("search") -> {
                           val q = low.replace(Regex("google|on|search|for|karo"), "").trim()
@@ -621,7 +683,9 @@ jobs:
                               speak("Timer set kar diya.")
                           } catch (_: Exception) {}
                       }
-                      low.contains("open") || low.contains("launch") || low.contains("start") || low.contains("kholo") || low.contains("khol") -> {
+                      low.contains("open") || low.contains("launch") || low.contains("start") ||
+                          low.contains("kholo") || low.contains("kolo") || low.contains("khol") ||
+                          low.contains("khul") || low.contains("chalu") || low.contains("chalao") -> {
                           val opened = openInstalledAppByName(low)
                           if (opened != null) {
                               speak(if (activeMode == "female") "Lo ji, $opened khol rahi hoon!" else "$opened khol raha hoon.")
@@ -630,10 +694,27 @@ jobs:
                           }
                       }
                       else -> {
-                          val launch = Intent(this, MainActivity::class.java).apply {
-                              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                          val directAlias = when {
+                              low.contains("whatsapp") || low.contains("whats app") || low.contains("what's up") -> "whatsapp"
+                              low.contains("instagram") || low.contains("insta") -> "instagram"
+                              low.contains("facebook") || low.contains("face book") -> "facebook"
+                              low.contains("maps") || low.contains("map") -> "maps"
+                              low.contains("chrome") -> "chrome"
+                              low.contains("camera") -> "camera"
+                              low.contains("gallery") || low.contains("photos") -> "gallery"
+                              low.contains("settings") -> "settings"
+                              low.contains("calculator") -> "calculator"
+                              low.contains("play store") -> "play store"
+                              low.contains("spotify") -> "spotify"
+                              low.contains("google") -> "google"
+                              else -> null
                           }
-                          startActivity(launch)
+                          val opened = if (directAlias != null) openInstalledAppByName(directAlias) else null
+                          if (opened != null) {
+                              speak(if (activeMode == "female") "Lo ji, $opened khol rahi hoon!" else "$opened khol raha hoon.")
+                          } else if (low.split(" ").size >= 2) {
+                              speak("Suna nahi Pawan, dobara bolo.")
+                          }
                       }
                   }
               }
