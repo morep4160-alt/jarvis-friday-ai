@@ -1,4 +1,4 @@
-name: Build Native Jarvis Friday APK (Vosk v3.1 Fixed)
+name: Build Native Jarvis Friday APK (Stardive v4.0)
 
 on:
   workflow_dispatch:
@@ -45,6 +45,7 @@ jobs:
           pluginManagement {
               repositories {
                   google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
                   mavenCentral()
                   gradlePluginPortal()
               }
@@ -53,6 +54,7 @@ jobs:
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
               repositories {
                   google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
                   mavenCentral()
               }
           }
@@ -159,6 +161,18 @@ jobs:
                       android:enabled="true"
                       android:exported="false"
                       android:foregroundServiceType="microphone" />
+
+                  <service
+                      android:name=".JarvisAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
               </application>
           </manifest>
           EOF
@@ -283,6 +297,7 @@ jobs:
           import android.content.pm.PackageManager
           import android.content.pm.ServiceInfo
           import android.hardware.camera2.CameraManager
+          import android.media.AudioManager
           import android.net.Uri
           import android.os.Build
           import android.os.Handler
@@ -585,7 +600,44 @@ jobs:
                   return null
               }
 
+              private fun setMediaVolumePercent(percent: Int) {
+                  val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                  val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                  val clamped = percent.coerceIn(0, 100)
+                  val target = (max * clamped) / 100
+                  am.setStreamVolume(AudioManager.STREAM_MUSIC, target, AudioManager.FLAG_SHOW_UI)
+              }
+
               private fun handleSpoken(low: String) {
+                  // Stardive-style zero-latency local commands (no AI needed)
+                  val quick = LocalCommand.parse(low)
+                  if (quick == LocalAction.HOME) {
+                      if (JarvisAccessibilityService.instance?.performHome() == true) {
+                          speak("Home screen par aa gaya.")
+                      }
+                      return
+                  }
+                  if (quick == LocalAction.BACK) {
+                      if (JarvisAccessibilityService.instance?.performBack() == true) {
+                          speak("Peeche aa gaya.")
+                      }
+                      return
+                  }
+                  if (quick == LocalAction.SCROLL_DOWN) {
+                      JarvisAccessibilityService.instance?.scrollScreen(true)
+                      return
+                  }
+                  if (quick == LocalAction.SCROLL_UP) {
+                      JarvisAccessibilityService.instance?.scrollScreen(false)
+                      return
+                  }
+                  if (quick == LocalAction.READ_SCREEN) {
+                      val txt = JarvisAccessibilityService.instance?.readVisibleText() ?: ""
+                      if (txt.isNotBlank()) speak(txt, echoGuardMs = 3500L)
+                      else speak("Accessibility service settings se on karo, Pawan.")
+                      return
+                  }
+
                   // Stop background anytime
                   if (low.contains("stop listening") || low.contains("sleep") ||
                       low.contains("background off") || low.contains("background band") ||
@@ -640,6 +692,32 @@ jobs:
                               }
                           }
                       }
+                      low.contains("volume") || low.contains("awaz") || low.contains("sound") || low.contains("mute") -> {
+                          val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                          val pct = Regex("(\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
+                          when {
+                              low.contains("mute") || low.contains("zero") -> {
+                                  setMediaVolumePercent(0)
+                                  speak("Volume mute kar diya.")
+                              }
+                              low.contains("full") || low.contains("max") -> {
+                                  setMediaVolumePercent(100)
+                                  speak("Volume full kar diya.")
+                              }
+                              pct != null -> {
+                                  setMediaVolumePercent(pct)
+                                  speak("Volume $pct percent kar diya.")
+                              }
+                              low.contains("badhao") || low.contains("increase") || low.contains("up") -> {
+                                  am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                                  speak("Volume badha diya.")
+                              }
+                              else -> {
+                                  am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                                  speak("Volume kam kar diya.")
+                              }
+                          }
+                      }
                       low.contains("flashlight") || low.contains("torch") || low.contains("light") -> {
                           val turnOff = low.contains("off") || low.contains("band") || low.contains("stop")
                           setTorch(!turnOff)
@@ -652,8 +730,11 @@ jobs:
                                   "https://www.youtube.com/results?search_query=${Uri.encode(q)}"
                               else
                                   "https://www.youtube.com/"
-                              speak(if (activeMode == "female") "Lo ji, YouTube par search kar rahi hoon!" else "YouTube par search kar raha hoon.")
+                              speak(if (activeMode == "female") "Lo ji, YouTube par search karke play kar rahi hoon!" else "YouTube par search karke play kar raha hoon.")
                               openUrl(url)
+                              if (q.length >= 2) {
+                                  JarvisAccessibilityService.instance?.scheduleYouTubeFirstVideoTap()
+                              }
                           } else {
                               val ytIntent = packageManager.getLaunchIntentForPackage("com.google.android.youtube")
                               if (ytIntent != null) {
@@ -769,6 +850,194 @@ jobs:
                   try { model?.close() } catch (_: Exception) {}
                   try { tts?.shutdown() } catch (_: Exception) {}
                   super.onDestroy()
+              }
+          }
+          EOF
+
+          mkdir -p native-app/app/src/main/res/xml
+
+          cat << 'EOF' > native-app/app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:notificationTimeout="120" />
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/LocalCommand.kt
+          package com.pawan.jarvisfriday
+
+          // Ported from Stardive Core/AgentLoop/LocalCommand.swift + Hinglish/Hindi instant actions
+          enum class LocalAction {
+              STOP, HOME, BACK, SCROLL_DOWN, SCROLL_UP, READ_SCREEN
+          }
+
+          object LocalCommand {
+              private val filler = setOf(
+                  "please", "ok", "okay", "now", "just", "um", "uh",
+                  "bhai", "yaar", "zara", "thoda", "ab", "please"
+              )
+
+              fun normalised(utterance: String): String {
+                  val out = mutableListOf<String>()
+                  val tokens = utterance.lowercase()
+                      .replace("'", "")
+                      .replace("\u2019", "")
+                      .split(Regex("[^a-z0-9]+"))
+                      .filter { it.isNotEmpty() }
+                  for (w in tokens) {
+                      if (w in filler) continue
+                      if (out.isNotEmpty() && out.last() == w) continue
+                      out.add(w)
+                  }
+                  return out.joinToString(" ")
+              }
+
+              fun parse(utterance: String): LocalAction? {
+                  return when (normalised(utterance)) {
+                      "stop", "stop it", "cancel", "cancel it", "cancel that", "never mind", "nevermind", "ruk jao", "ruko", "band karo" -> LocalAction.STOP
+                      "home", "go home", "ghar jao", "home screen" -> LocalAction.HOME
+                      "back", "go back", "peeche jao", "piche jao" -> LocalAction.BACK
+                      "scroll down", "neeche karo", "niche karo", "down" -> LocalAction.SCROLL_DOWN
+                      "scroll up", "upar karo", "up" -> LocalAction.SCROLL_UP
+                      "read screen", "screen padho", "kya likha hai" -> LocalAction.READ_SCREEN
+                      else -> null
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/RiskGate.kt
+          package com.pawan.jarvisfriday
+
+          // Ported from Stardive Core/AgentLoop/RiskGate.swift
+          object RiskGate {
+              private val committingWords = setOf(
+                  "send", "resend", "post", "repost", "reply", "tweet", "retweet",
+                  "publish", "submit", "pay", "buy", "purchase", "subscribe",
+                  "donate", "checkout", "transfer", "confirm", "order"
+              )
+              private val deletingWords = setOf("delete", "remove", "erase", "trash")
+
+              fun isRiskyLabel(label: String?): Boolean {
+                  if (label.isNullOrBlank()) return false
+                  val words = label.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+                  if (words.size > 6) return false
+                  return words.any { it in committingWords || it in deletingWords }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/JarvisAccessibilityService.kt
+          package com.pawan.jarvisfriday
+
+          import android.accessibilityservice.AccessibilityService
+          import android.accessibilityservice.GestureDescription
+          import android.graphics.Path
+          import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+
+          // Native Android equivalent of Stardive's iCTRL screen reader & auto-tapper (no Mac/cable needed)
+          class JarvisAccessibilityService : AccessibilityService() {
+              companion object {
+                  @Volatile var instance: JarvisAccessibilityService? = null
+              }
+
+              private val handler = Handler(Looper.getMainLooper())
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  instance = this
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  if (instance === this) instance = null
+                  super.onDestroy()
+              }
+
+              fun performHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+
+              fun performBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+
+              fun scrollScreen(scrollDown: Boolean): Boolean {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+                  val dm = resources.displayMetrics
+                  val x = dm.widthPixels * 0.5f
+                  val startY = dm.heightPixels * (if (scrollDown) 0.72f else 0.30f)
+                  val endY = dm.heightPixels * (if (scrollDown) 0.25f else 0.78f)
+                  val path = Path().apply {
+                      moveTo(x, startY)
+                      lineTo(x, endY)
+                  }
+                  val stroke = GestureDescription.StrokeDescription(path, 0, 260)
+                  val gesture = GestureDescription.Builder().addStroke(stroke).build()
+                  return dispatchGesture(gesture, null, null)
+              }
+
+              fun readVisibleText(maxChars: Int = 220): String {
+                  val root = rootInActiveWindow ?: return ""
+                  val parts = mutableListOf<String>()
+                  collectText(root, parts)
+                  return parts.distinct().joinToString(". ").take(maxChars)
+              }
+
+              private fun collectText(node: AccessibilityNodeInfo?, out: MutableList<String>) {
+                  if (node == null || out.size >= 14) return
+                  val t = (node.text?.toString() ?: node.contentDescription?.toString() ?: "").trim()
+                  if (t.length in 3..80 && !t.equals("null", true)) {
+                      out.add(t)
+                  }
+                  for (i in 0 until node.childCount) {
+                      collectText(node.getChild(i), out)
+                  }
+              }
+
+              // Wait briefly after YouTube search opens, then safely tap the first video result
+              fun scheduleYouTubeFirstVideoTap() {
+                  handler.postDelayed({
+                      try {
+                          val root = rootInActiveWindow ?: return@postDelayed
+                          tapFirstSafeVideo(root)
+                      } catch (_: Exception) {}
+                  }, 2400L)
+              }
+
+              private fun tapFirstSafeVideo(root: AccessibilityNodeInfo): Boolean {
+                  val queue = ArrayDeque<AccessibilityNodeInfo>()
+                  queue.add(root)
+                  val dm = resources.displayMetrics
+                  val minY = (dm.heightPixels * 0.16f).toInt()
+                  val maxY = (dm.heightPixels * 0.78f).toInt()
+                  val rect = android.graphics.Rect()
+                  while (queue.isNotEmpty()) {
+                      val n = queue.removeFirst()
+                      val desc = n.contentDescription?.toString() ?: ""
+                      val txt = n.text?.toString() ?: ""
+                      val combined = (desc + " " + txt).trim()
+                      if (n.isClickable && combined.length > 15 && !RiskGate.isRiskyLabel(combined)) {
+                          n.getBoundsInScreen(rect)
+                          if (rect.top in minY..maxY && rect.height() > 120) {
+                              val low = combined.lowercase()
+                              if (!low.contains("sponsored") && !low.contains("ad ·") && !low.contains("subscribe")) {
+                                  return n.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                              }
+                          }
+                      }
+                      for (i in 0 until n.childCount) {
+                          n.getChild(i)?.let { queue.add(it) }
+                      }
+                  }
+                  return false
               }
           }
           EOF
