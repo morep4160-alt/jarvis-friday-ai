@@ -77,8 +77,8 @@ jobs:
                   applicationId = "com.pawan.jarvisfriday.native"
                   minSdk = 26
                   targetSdk = 34
-                  versionCode = 2
-                  versionName = "2.1"
+                  versionCode = 3
+                  versionName = "2.2"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -111,6 +111,7 @@ jobs:
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
               <uses-permission android:name="android.permission.WAKE_LOCK" />
               <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
               <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
               <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
@@ -199,6 +200,13 @@ jobs:
                   requestAllPermissions()
               }
 
+              override fun onResume() {
+                  super.onResume()
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                      startWakeService()
+                  }
+              }
+
               private fun requestAllPermissions() {
                   val needed = mutableListOf<String>()
                   if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -206,6 +214,9 @@ jobs:
                   }
                   if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                       needed.add(Manifest.permission.CAMERA)
+                  }
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                      needed.add(Manifest.permission.READ_CONTACTS)
                   }
                   if (Build.VERSION.SDK_INT >= 33 &&
                       ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -240,9 +251,11 @@ jobs:
           cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/JarvisWakeService.kt
           package com.pawan.jarvisfriday
 
+          import android.Manifest
           import android.app.*
           import android.content.Context
           import android.content.Intent
+          import android.content.pm.PackageManager
           import android.hardware.camera2.CameraManager
           import android.net.Uri
           import android.os.Build
@@ -251,19 +264,26 @@ jobs:
           import android.os.IBinder
           import android.os.Looper
           import android.provider.AlarmClock
+          import android.provider.ContactsContract
           import android.speech.RecognitionListener
           import android.speech.RecognizerIntent
           import android.speech.SpeechRecognizer
           import android.speech.tts.TextToSpeech
           import androidx.core.app.NotificationCompat
+          import androidx.core.content.ContextCompat
           import java.util.Locale
 
           class JarvisWakeService : Service(), TextToSpeech.OnInitListener {
+              companion object {
+                  const val ACTION_STOP = "com.pawan.jarvisfriday.ACTION_STOP"
+              }
+
               private val handler = Handler(Looper.getMainLooper())
               private var recognizer: SpeechRecognizer? = null
               private var tts: TextToSpeech? = null
               private var awaitingCommand = false
               private var activeMode = "male" // male=Jarvis, female=Friday
+              private var isStopping = false
               private val channelId = "jarvis_wake_channel"
 
               override fun onCreate() {
@@ -275,6 +295,11 @@ jobs:
               }
 
               override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  if (intent?.action == ACTION_STOP) {
+                      stopFromBackground(speakMsg = false)
+                      return START_NOT_STICKY
+                  }
+                  isStopping = false
                   return START_STICKY
               }
 
@@ -291,8 +316,30 @@ jobs:
                   tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "jf_utterance")
               }
 
+              private fun stopFromBackground(speakMsg: Boolean) {
+                  isStopping = true
+                  try { recognizer?.cancel(); recognizer?.destroy() } catch (_: Exception) {}
+                  if (speakMsg) {
+                      speak(
+                          if (activeMode == "female")
+                              "Theek hai Pawan, main background se hat rahi hoon. Dobara app khol lena!"
+                          else
+                              "Theek hai Pawan, main background se hat raha hoon. Dobara app khol lena."
+                      )
+                  }
+                  handler.postDelayed({
+                      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                          stopForeground(STOP_FOREGROUND_REMOVE)
+                      } else {
+                          @Suppress("DEPRECATION")
+                          stopForeground(true)
+                      }
+                      stopSelf()
+                  }, if (speakMsg) 2200 else 100)
+              }
+
               private fun startListening() {
-                  if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+                  if (isStopping || !SpeechRecognizer.isRecognitionAvailable(this)) return
                   try {
                       recognizer?.destroy()
                   } catch (_: Exception) {}
@@ -308,14 +355,14 @@ jobs:
                       override fun onPartialResults(partialResults: Bundle?) {}
 
                       override fun onError(error: Int) {
-                          handler.postDelayed({ startListening() }, 1200)
+                          if (!isStopping) handler.postDelayed({ startListening() }, 1200)
                       }
 
                       override fun onResults(results: Bundle?) {
                           val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                           val spoken = list?.firstOrNull()?.lowercase(Locale.ROOT)?.trim() ?: ""
                           handleSpoken(spoken)
-                          handler.postDelayed({ startListening() }, 1500)
+                          if (!isStopping) handler.postDelayed({ startListening() }, 1500)
                       }
                   })
 
@@ -327,7 +374,7 @@ jobs:
                   try {
                       recognizer?.startListening(intent)
                   } catch (_: Exception) {
-                      handler.postDelayed({ startListening() }, 2000)
+                      if (!isStopping) handler.postDelayed({ startListening() }, 2000)
                   }
               }
 
@@ -340,6 +387,32 @@ jobs:
                   } catch (_: Exception) {
                       false
                   }
+              }
+
+              private fun findContactNumber(nameQuery: String): Pair<String, String>? {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                      return null
+                  }
+                  val q = nameQuery.trim().lowercase(Locale.ROOT)
+                  if (q.length < 2) return null
+                  val cursor = contentResolver.query(
+                      ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                      arrayOf(
+                          ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                          ContactsContract.CommonDataKinds.Phone.NUMBER
+                      ),
+                      null, null, null
+                  ) ?: return null
+                  cursor.use {
+                      while (it.moveToNext()) {
+                          val name = it.getString(0) ?: continue
+                          val num = it.getString(1) ?: continue
+                          if (name.lowercase(Locale.ROOT).contains(q)) {
+                              return Pair(name, num.replace(Regex("[^+0-9]"), ""))
+                          }
+                      }
+                  }
+                  return null
               }
 
               private fun openInstalledAppByName(spokenQuery: String): String? {
@@ -384,6 +457,14 @@ jobs:
               private fun handleSpoken(low: String) {
                   if (low.isEmpty()) return
 
+                  // Stop background listening anytime by voice!
+                  if (low.contains("background se hat") || low.contains("बैकग्राउंड से हट") ||
+                      low.contains("stop listening") || low.contains("background band") ||
+                      low.contains("बैकग्राउंड बंद") || low.contains("so jao") || low.contains("सो जाओ")) {
+                      stopFromBackground(speakMsg = true)
+                      return
+                  }
+
                   if (!awaitingCommand) {
                       val heardFriday = low.contains("friday") || low.contains("फ्राइडे")
                       val heardJarvis = low.contains("jarvis") || low.contains("जार्विस")
@@ -403,11 +484,52 @@ jobs:
 
                   awaitingCommand = false
                   when {
+                      // 1. WhatsApp message draft (pre-filled chat)
+                      (low.contains("whatsapp") || low.contains("व्हाट्सएप")) &&
+                          (low.contains("message") || low.contains("likho") || low.contains("bhejo") || low.contains("ko ") || low.contains("मैसेज") || low.contains("लिखो") || low.contains("भेजो")) -> {
+                          val m = Regex("(?:par|pe|पर|पे)?\\s*([a-zA-Z0-9\\u0900-\\u097F ]+?)\\s+(?:ko|को)\\s+(.+)").find(low)
+                          if (m != null) {
+                              val who = m.groupValues[1].replace(Regex("whatsapp|व्हाट्सएप|par|pe|पर|पे|message|मैसेज"), "").trim()
+                              val msg = m.groupValues[2].replace(Regex("likho|bhejo|karo|लिखो|भेजो|करो|message|मैसेज$"), "").trim()
+                              val contact = findContactNumber(who)
+                              if (contact != null) {
+                                  var num = contact.second
+                                  if (num.length == 10 && !num.startsWith("+")) num = "91$num"
+                                  val url = "https://api.whatsapp.com/send?phone=${num.replace("+", "")}&text=${Uri.encode(msg)}"
+                                  speak(if (activeMode == "female") "Lo ji, ${contact.first} ki WhatsApp chat khol rahi hoon!" else "${contact.first} ki WhatsApp chat ready hai.")
+                                  openUrl(url)
+                              } else {
+                                  speak("Ye contact phone mein nahi mila, Pawan.")
+                              }
+                          } else {
+                              openUrl("https://api.whatsapp.com/")
+                          }
+                      }
+                      // 2. Phone Call / Dialer
+                      low.contains("call") || low.contains("कॉल") || low.contains("phone lagao") || low.contains("फोन लगाओ") -> {
+                          val digits = low.replace(Regex("[^0-9+]"), "")
+                          if (digits.length >= 6) {
+                              speak("Call dial kar raha hoon.")
+                              openUrl("tel:$digits")
+                          } else {
+                              val targetName = low.replace(Regex("call|lagao|karo|phone|ko|कॉल|लगाओ|करो|फोन|को"), "").trim()
+                              val contact = findContactNumber(targetName)
+                              if (contact != null) {
+                                  speak(if (activeMode == "female") "Lo ji, ${contact.first} ko call dial kar rahi hoon!" else "${contact.first} ko call dial kar raha hoon.")
+                                  openUrl("tel:${contact.second}")
+                              } else {
+                                  speak("Contact nahi mila, dialer khol raha hoon.")
+                                  openUrl("tel:")
+                              }
+                          }
+                      }
+                      // 3. Flashlight / Torch
                       (low.contains("flashlight") || low.contains("torch") || low.contains("light") || low.contains("टॉर्च")) -> {
                           val turnOff = low.contains("off") || low.contains("band") || low.contains("बंद")
                           setTorch(!turnOff)
                           speak(if (turnOff) "Flashlight band kar di." else "Flashlight on kar di.")
                       }
+                      // 4. YouTube search / play
                       (low.contains("youtube") || low.contains("यूट्यूब")) &&
                           (low.contains("search") || low.contains("bajao") || low.contains("chalao") || low.contains("play") || low.contains("gana") || low.contains("song") || low.contains("सर्च") || low.contains("बजाओ") || low.contains("चलाओ")) -> {
                           val q = low
@@ -420,11 +542,13 @@ jobs:
                           speak(if (activeMode == "female") "Lo ji, YouTube par search kar rahi hoon!" else "YouTube par search kar raha hoon.")
                           openUrl(url)
                       }
+                      // 5. Google search
                       (low.contains("google") || low.contains("गूगल")) && (low.contains("search") || low.contains("सर्च")) -> {
                           val q = low.replace(Regex("google|गूगल|par|pe|पर|पे|search|karo|सर्च|करो"), "").trim()
                           speak("Google par search kar raha hoon.")
                           openUrl("https://www.google.com/search?q=${Uri.encode(q)}")
                       }
+                      // 6. Timer
                       low.contains("timer") || low.contains("टाइमर") -> {
                           val m = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 5
                           val sec = if (low.contains("second") || low.contains("sec")) m else m * 60
@@ -440,6 +564,7 @@ jobs:
                               speak("Timer open nahi ho paya.")
                           }
                       }
+                      // 7. Open ANY installed app on the phone!
                       low.contains("open") || low.contains("khol") || low.contains("chalu") || low.contains("खोल") || low.contains("चालू") -> {
                           val opened = openInstalledAppByName(low)
                           if (opened != null) {
@@ -448,6 +573,7 @@ jobs:
                               speak("Ye app phone mein nahi mila, Pawan.")
                           }
                       }
+                      // 8. Fallback: bring Jarvis/Friday app to front
                       else -> {
                           val launch = Intent(this, MainActivity::class.java).apply {
                               addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -482,16 +608,23 @@ jobs:
                       this, 0, Intent(this, MainActivity::class.java),
                       PendingIntent.FLAG_IMMUTABLE
                   )
+                  val stopIntent = Intent(this, JarvisWakeService::class.java).apply { action = ACTION_STOP }
+                  val stopPi = PendingIntent.getService(
+                      this, 1, stopIntent,
+                      PendingIntent.FLAG_IMMUTABLE
+                  )
                   return NotificationCompat.Builder(this, channelId)
                       .setContentTitle("Jarvis & Friday Active")
                       .setContentText(text)
                       .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                       .setContentIntent(pi)
+                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "STOP", stopPi)
                       .setOngoing(true)
                       .build()
               }
 
               override fun onDestroy() {
+                  isStopping = true
                   try { recognizer?.destroy() } catch (_: Exception) {}
                   try { tts?.shutdown() } catch (_: Exception) {}
                   super.onDestroy()
