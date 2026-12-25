@@ -1167,7 +1167,18 @@
       if (!base.startsWith("https://")) return null;
       if (base.includes(".modal.run")) {
         try {
-          const hist = chatHistory.slice(-6).map(m => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
+          const hist = [];
+          const seenAi = new Set();
+          for (const m of chatHistory.slice(-8)) {
+            const role = m.role === "user" ? "user" : "assistant";
+            const content = String(m.text || "").trim();
+            if (!content) continue;
+            if (role === "assistant") {
+              if (seenAi.has(content)) continue;
+              seenAi.add(content);
+            }
+            hist.push({ role, content });
+          }
           const mem = notes.slice(0, 5).map(n => n.text);
           const r = await fetchTO(base + "/chat", {
             method: "POST",
@@ -1261,11 +1272,60 @@
       }
 
       if (low.includes("yaad rakhna") || low.includes("save karke rakh")) addNote(text);
-      for (const k of Object.keys(APP_LINKS)) {
-        if (low.includes("open " + k) || low.includes(k + " khol") || low.includes(k + " on")) {
-          const who = settings.voiceGender === "female" ? "FRIDAY" : "JARVIS";
-          const rep = `${APP_LINKS[k].label} khol ${settings.voiceGender === "female" ? "rahi" : "raha"} hoon.`;
-          pushMsg({ role: "ai", who, text: rep, action: APP_LINKS[k] }); playVoice(null, rep); return;
+
+      // Voice/Text YouTube song & video search (English, Hinglish & Hindi Devanagari)
+      const ytMatch = text.match(/(?:youtube|यूट्यूब|yt)\s*(?:par|pe|mein|me|पर|पे|में)?\s*(.+?)\s*(?:search|bajao|chalao|play|dikhao|dhundo|lagao|सर्च|बजाओ|चलाओ|दिखाओ|ढूंढो|लगाओ)/i)
+        || text.match(/(?:play|search|bajao|chalao|lagao|सर्च|बजाओ|चलाओ)\s+(.+?)\s+(?:on|in|par|pe|पर|पे)\s+(?:youtube|यूट्यूब|yt)/i);
+      if (ytMatch && ytMatch[1]) {
+        let q = ytMatch[1].replace(/^(?:jakar|jaake|jake|ek|koi|zara|mera|जाकर|कोई|एक|गाना|song|video|वीडियो)\s+/gi, "").trim();
+        q = q.replace(/\s+(?:gana|song|video|karna|karo|kar do|lagao|bajao|गाना|वीडियो|करो|करना)$/gi, "").trim();
+        if (q.length >= 2) {
+          const act = { label: "YouTube Search", url: "https://www.youtube.com/results?search_query=" + encodeURIComponent(q) };
+          const isF = settings.voiceGender === "female";
+          const rep = isF ? `Lo ji, YouTube par "${q}" search kar diya! Chalo dekhte hain.` : `YouTube par "${q}" search kar raha hoon, Pawan.`;
+          pushMsg({ role: "ai", who: isF ? "FRIDAY" : "JARVIS", text: rep, action: act });
+          playVoice(null, rep);
+          window.open(act.url, "_blank", "noopener");
+          return;
+        }
+      }
+
+      // Voice/Text Google search
+      const gMatch = text.match(/(?:google|गूगल)\s*(?:par|pe|mein|me|पर|पे|में)?\s*(.+?)\s*(?:search|dikhao|dhundo|batao|सर्च|दिखाओ|ढूंढो)/i);
+      if (gMatch && gMatch[1]) {
+        const q = gMatch[1].replace(/^(?:jakar|jaake|jake|जाकर)\s+/gi, "").trim();
+        if (q.length >= 2) {
+          const act = { label: "Google Search", url: "https://www.google.com/search?q=" + encodeURIComponent(q) };
+          const isF = settings.voiceGender === "female";
+          const rep = isF ? `Lo ji, Google par "${q}" search kar diya!` : `Google par "${q}" search kar raha hoon.`;
+          pushMsg({ role: "ai", who: isF ? "FRIDAY" : "JARVIS", text: rep, action: act });
+          playVoice(null, rep);
+          window.open(act.url, "_blank", "noopener");
+          return;
+        }
+      }
+
+      // Direct App Launch (English + Hinglish + Hindi Devanagari)
+      const HI_APPS = {
+        "यूट्यूब": "youtube", "youtube": "youtube", "yt": "youtube",
+        "व्हाट्सएप": "whatsapp", "व्हाट्सऐप": "whatsapp", "whatsapp": "whatsapp",
+        "मैप्स": "maps", "मैप": "maps", "maps": "maps",
+        "फेसबुक": "facebook", "facebook": "facebook", "fb": "facebook",
+        "गूगल": "google", "google": "google",
+        "इंस्टाग्राम": "instagram", "instagram": "instagram",
+        "जीमेल": "gmail", "gmail": "gmail",
+        "टेलीग्राम": "telegram", "telegram": "telegram",
+        "स्पॉटीफाई": "spotify", "spotify": "spotify"
+      };
+      for (const alias of Object.keys(HI_APPS)) {
+        const k = HI_APPS[alias];
+        if (low.includes("open " + alias) || low.includes(alias + " khol") || low.includes(alias + " on") || low.includes(alias + " chalu") || low.includes(alias + " खोल") || low.includes(alias + " ऑन") || low.includes(alias + " चालू")) {
+          const isF = settings.voiceGender === "female";
+          const rep = isF ? `Lo ji, ${APP_LINKS[k].label} khol rahi hoon!` : `${APP_LINKS[k].label} khol raha hoon, Pawan.`;
+          pushMsg({ role: "ai", who: isF ? "FRIDAY" : "JARVIS", text: rep, action: APP_LINKS[k] });
+          playVoice(null, rep);
+          window.open(APP_LINKS[k].url, "_blank", "noopener");
+          return;
         }
       }
 
@@ -1337,4 +1397,3 @@
   </script>
 </body>
 </html>
-```
