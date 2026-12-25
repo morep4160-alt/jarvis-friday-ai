@@ -1,0 +1,510 @@
+name: Build Native Jarvis Friday APK (Background Wake)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-native-apk.yml"
+
+jobs:
+  build-native-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Native Kotlin Android Project
+        run: |
+          mkdir -p native-app/app/src/main/java/com/pawan/jarvisfriday
+          mkdir -p native-app/app/src/main/assets
+          mkdir -p native-app/app/src/main/res/values
+          cp index.html native-app/app/src/main/assets/index.html
+
+          cat << 'EOF' > native-app/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JarvisFridayNative"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > native-app/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.4.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > native-app/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > native-app/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.pawan.jarvisfriday"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.pawan.jarvisfriday.native"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 2
+                  versionName = "2.1"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Jarvis Friday</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
+                  android:usesCleartextTraffic="true">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".JarvisWakeService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="microphone" />
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/MainActivity.kt
+          package com.pawan.jarvisfriday
+
+          import android.Manifest
+          import android.annotation.SuppressLint
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.webkit.*
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.app.ActivityCompat
+          import androidx.core.content.ContextCompat
+
+          class MainActivity : AppCompatActivity() {
+              private lateinit var webView: WebView
+
+              @SuppressLint("SetJavaScriptEnabled")
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  webView = WebView(this)
+                  setContentView(webView)
+
+                  val s = webView.settings
+                  s.javaScriptEnabled = true
+                  s.domStorageEnabled = true
+                  s.mediaPlaybackRequiresUserGesture = false
+                  s.allowFileAccess = true
+
+                  webView.webChromeClient = object : WebChromeClient() {
+                      override fun onPermissionRequest(request: PermissionRequest) {
+                          request.grant(request.resources)
+                      }
+                  }
+                  webView.webViewClient = object : WebViewClient() {
+                      override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                          val url = req.url.toString()
+                          if (url.startsWith("file://")) return false
+                          return try {
+                              startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                              true
+                          } catch (_: Exception) {
+                              false
+                          }
+                      }
+                  }
+
+                  webView.loadUrl("file:///android_asset/index.html")
+                  requestAllPermissions()
+              }
+
+              private fun requestAllPermissions() {
+                  val needed = mutableListOf<String>()
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      needed.add(Manifest.permission.RECORD_AUDIO)
+                  }
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                      needed.add(Manifest.permission.CAMERA)
+                  }
+                  if (Build.VERSION.SDK_INT >= 33 &&
+                      ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                  ) {
+                      needed.add(Manifest.permission.POST_NOTIFICATIONS)
+                  }
+                  if (needed.isNotEmpty()) {
+                      ActivityCompat.requestPermissions(this, needed.toTypedArray(), 101)
+                  } else {
+                      startWakeService()
+                  }
+              }
+
+              override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+                  super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                      startWakeService()
+                  }
+              }
+
+              private fun startWakeService() {
+                  val svc = Intent(this, JarvisWakeService::class.java)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      startForegroundService(svc)
+                  } else {
+                      startService(svc)
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > native-app/app/src/main/java/com/pawan/jarvisfriday/JarvisWakeService.kt
+          package com.pawan.jarvisfriday
+
+          import android.app.*
+          import android.content.Context
+          import android.content.Intent
+          import android.hardware.camera2.CameraManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import android.provider.AlarmClock
+          import android.speech.RecognitionListener
+          import android.speech.RecognizerIntent
+          import android.speech.SpeechRecognizer
+          import android.speech.tts.TextToSpeech
+          import androidx.core.app.NotificationCompat
+          import java.util.Locale
+
+          class JarvisWakeService : Service(), TextToSpeech.OnInitListener {
+              private val handler = Handler(Looper.getMainLooper())
+              private var recognizer: SpeechRecognizer? = null
+              private var tts: TextToSpeech? = null
+              private var awaitingCommand = false
+              private var activeMode = "male" // male=Jarvis, female=Friday
+              private val channelId = "jarvis_wake_channel"
+
+              override fun onCreate() {
+                  super.onCreate()
+                  createNotificationChannel()
+                  startForeground(1, buildNotification("Listening for 'Hey Jarvis' / 'Hey Friday'..."))
+                  tts = TextToSpeech(this, this)
+                  handler.postDelayed({ startListening() }, 800)
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  return START_STICKY
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) {
+                      tts?.language = Locale("hi", "IN")
+                  }
+              }
+
+              private fun speak(msg: String) {
+                  tts?.setPitch(if (activeMode == "female") 1.15f else 0.90f)
+                  tts?.speak(msg, TextToSpeech.QUEUE_FLUSH, null, "jf_utterance")
+              }
+
+              private fun startListening() {
+                  if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+                  try {
+                      recognizer?.destroy()
+                  } catch (_: Exception) {}
+
+                  recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+                  recognizer?.setRecognitionListener(object : RecognitionListener {
+                      override fun onReadyForSpeech(params: Bundle?) {}
+                      override fun onBeginningOfSpeech() {}
+                      override fun onRmsChanged(rmsdB: Float) {}
+                      override fun onBufferReceived(buffer: ByteArray?) {}
+                      override fun onEndOfSpeech() {}
+                      override fun onEvent(eventType: Int, params: Bundle?) {}
+                      override fun onPartialResults(partialResults: Bundle?) {}
+
+                      override fun onError(error: Int) {
+                          handler.postDelayed({ startListening() }, 1200)
+                      }
+
+                      override fun onResults(results: Bundle?) {
+                          val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                          val spoken = list?.firstOrNull()?.lowercase(Locale.ROOT)?.trim() ?: ""
+                          handleSpoken(spoken)
+                          handler.postDelayed({ startListening() }, 1500)
+                      }
+                  })
+
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                      putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                  }
+                  try {
+                      recognizer?.startListening(intent)
+                  } catch (_: Exception) {
+                      handler.postDelayed({ startListening() }, 2000)
+                  }
+              }
+
+              private fun setTorch(on: Boolean): Boolean {
+                  return try {
+                      val cm = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                      val id = cm.cameraIdList.firstOrNull() ?: return false
+                      cm.setTorchMode(id, on)
+                      true
+                  } catch (_: Exception) {
+                      false
+                  }
+              }
+
+              private fun openInstalledAppByName(spokenQuery: String): String? {
+                  val target = spokenQuery
+                      .replace(Regex("open|launch|start|kholo|khol|chalu|karo|kar|do|app|bhai|please|खोलो|खोल|चालू|करो|ऐप"), "")
+                      .trim()
+                  if (target.length < 2) return null
+
+                  val pm = packageManager
+                  val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                      addCategory(Intent.CATEGORY_LAUNCHER)
+                  }
+                  val apps = pm.queryIntentActivities(mainIntent, 0)
+                  var bestPkg: String? = null
+                  var bestLabel: String? = null
+
+                  for (ri in apps) {
+                      val label = ri.loadLabel(pm).toString().trim()
+                      val lowLabel = label.lowercase(Locale.ROOT)
+                      if (lowLabel == target) {
+                          bestPkg = ri.activityInfo.packageName
+                          bestLabel = label
+                          break
+                      }
+                      if (bestPkg == null && (lowLabel.contains(target) || target.contains(lowLabel))) {
+                          bestPkg = ri.activityInfo.packageName
+                          bestLabel = label
+                      }
+                  }
+
+                  if (bestPkg != null) {
+                      val launch = pm.getLaunchIntentForPackage(bestPkg)
+                      if (launch != null) {
+                          launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          startActivity(launch)
+                          return bestLabel
+                      }
+                  }
+                  return null
+              }
+
+              private fun handleSpoken(low: String) {
+                  if (low.isEmpty()) return
+
+                  if (!awaitingCommand) {
+                      val heardFriday = low.contains("friday") || low.contains("फ्राइडे")
+                      val heardJarvis = low.contains("jarvis") || low.contains("जार्विस")
+                      if (heardFriday || heardJarvis) {
+                          activeMode = if (heardFriday) "female" else "male"
+                          awaitingCommand = true
+                          speak(
+                              if (activeMode == "female")
+                                  "Arre hey Pawan! Friday sun rahi hai, bolo kya kaam hai?"
+                              else
+                                  "Haan Pawan, Jarvis sun raha hai. Bolo kya kaam hai?"
+                          )
+                          handler.postDelayed({ awaitingCommand = false }, 12000)
+                      }
+                      return
+                  }
+
+                  awaitingCommand = false
+                  when {
+                      (low.contains("flashlight") || low.contains("torch") || low.contains("light") || low.contains("टॉर्च")) -> {
+                          val turnOff = low.contains("off") || low.contains("band") || low.contains("बंद")
+                          setTorch(!turnOff)
+                          speak(if (turnOff) "Flashlight band kar di." else "Flashlight on kar di.")
+                      }
+                      (low.contains("youtube") || low.contains("यूट्यूब")) &&
+                          (low.contains("search") || low.contains("bajao") || low.contains("chalao") || low.contains("play") || low.contains("gana") || low.contains("song") || low.contains("सर्च") || low.contains("बजाओ") || low.contains("चलाओ")) -> {
+                          val q = low
+                              .replace(Regex("youtube|यूट्यूब|par|pe|पर|पे|search|karo|bajao|chalao|play|सर्च|बजाओ|चलाओ|gana|song|video|वीडियो"), "")
+                              .trim()
+                          val url = if (q.length >= 2)
+                              "https://www.youtube.com/results?search_query=${Uri.encode(q)}"
+                          else
+                              "https://www.youtube.com/"
+                          speak(if (activeMode == "female") "Lo ji, YouTube par search kar rahi hoon!" else "YouTube par search kar raha hoon.")
+                          openUrl(url)
+                      }
+                      (low.contains("google") || low.contains("गूगल")) && (low.contains("search") || low.contains("सर्च")) -> {
+                          val q = low.replace(Regex("google|गूगल|par|pe|पर|पे|search|karo|सर्च|करो"), "").trim()
+                          speak("Google par search kar raha hoon.")
+                          openUrl("https://www.google.com/search?q=${Uri.encode(q)}")
+                      }
+                      low.contains("timer") || low.contains("टाइमर") -> {
+                          val m = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 5
+                          val sec = if (low.contains("second") || low.contains("sec")) m else m * 60
+                          try {
+                              val i = Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                                  putExtra(AlarmClock.EXTRA_LENGTH, sec)
+                                  putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                                  addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                              }
+                              startActivity(i)
+                              speak("Timer set kar diya.")
+                          } catch (_: Exception) {
+                              speak("Timer open nahi ho paya.")
+                          }
+                      }
+                      low.contains("open") || low.contains("khol") || low.contains("chalu") || low.contains("खोल") || low.contains("चालू") -> {
+                          val opened = openInstalledAppByName(low)
+                          if (opened != null) {
+                              speak(if (activeMode == "female") "Lo ji, $opened khol rahi hoon!" else "$opened khol raha hoon.")
+                          } else {
+                              speak("Ye app phone mein nahi mila, Pawan.")
+                          }
+                      }
+                      else -> {
+                          val launch = Intent(this, MainActivity::class.java).apply {
+                              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                          }
+                          startActivity(launch)
+                      }
+                  }
+              }
+
+              private fun openUrl(url: String) {
+                  try {
+                      val i = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      }
+                      startActivity(i)
+                  } catch (_: Exception) {}
+              }
+
+              private fun createNotificationChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(
+                          channelId,
+                          "Jarvis Friday Background Wake",
+                          NotificationManager.IMPORTANCE_LOW
+                      )
+                      getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+                  }
+              }
+
+              private fun buildNotification(text: String): Notification {
+                  val pi = PendingIntent.getActivity(
+                      this, 0, Intent(this, MainActivity::class.java),
+                      PendingIntent.FLAG_IMMUTABLE
+                  )
+                  return NotificationCompat.Builder(this, channelId)
+                      .setContentTitle("Jarvis & Friday Active")
+                      .setContentText(text)
+                      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                      .setContentIntent(pi)
+                      .setOngoing(true)
+                      .build()
+              }
+
+              override fun onDestroy() {
+                  try { recognizer?.destroy() } catch (_: Exception) {}
+                  try { tts?.shutdown() } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Build Native Debug APK
+        working-directory: native-app
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload Native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-friday-native-apk
+          path: native-app/app/build/outputs/apk/debug/app-debug.apk
