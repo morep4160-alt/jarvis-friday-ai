@@ -601,6 +601,11 @@
       box-shadow: 0 0 18px var(--accent-glow);
     }
     .toast.show { opacity: 1; }
+    .telemetry-strip { display: none; justify-content: center; gap: 10px; font-size: 11px; letter-spacing: .04em; opacity: .78; padding: 4px 10px; margin: 2px auto 6px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; width: fit-content; }
+    .telemetry-strip.show { display: flex; }
+    .danger-btn { width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(239,68,68,.45); background: rgba(239,68,68,.12); color: #fca5a5; font-weight: 600; cursor: pointer; }
+    .perm-row { display: flex; gap: 8px; margin-top: 8px; }
+    .perm-btn { flex: 1; padding: 9px 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: inherit; font-size: 12px; cursor: pointer; }
   </style>
 </head>
 <body data-mode="male">
@@ -625,6 +630,7 @@
         </button>
       </div>
     </header>
+    <div class="telemetry-strip" id="telemetryStrip"></div>
 
     <div class="mode-bar">
       <button class="mode-pill jarvis active" id="pillJarvis"><span class="dot"></span>Jarvis Live</button>
@@ -750,6 +756,10 @@
         <label for="geminiKeyInput">Free Gemini API Key (Optional Backup)</label>
         <input type="password" id="geminiKeyInput" placeholder="AIza... (aistudio.google.com/apikey)" autocomplete="off" />
       </div>
+      <div class="perm-row">
+        <button type="button" class="perm-btn" id="openAccBtn">Accessibility ON</button>
+        <button type="button" class="perm-btn" id="openAppInfoBtn">App Info</button>
+      </div>
       <button class="save-btn" id="saveSettingsBtn">Save Settings</button>
     </div>
   </div>
@@ -766,6 +776,7 @@
         <input type="text" id="newNoteInput" placeholder="Naya note ya memory..." />
         <button class="send-btn" id="addNoteBtn">+</button>
       </div>
+      <button type="button" class="danger-btn" id="clearAllMemoryBtn">Clear All Memory & Chat</button>
     </div>
   </div>
 
@@ -1107,14 +1118,24 @@
 
     function stopVoice() {
       try { audioPlayer.pause(); audioPlayer.currentTime = 0; } catch (e) {}
+      try { if (window.AndroidTTS && window.AndroidTTS.stop) window.AndroidTTS.stop(); } catch (e) {}
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
       setOrbState("idle");
     }
 
     function speakFallback(text) {
-      if (!settings.voiceEnabled || !window.speechSynthesis) { setOrbState("idle"); return; }
+      if (!settings.voiceEnabled) { setOrbState("idle"); return; }
       const clean = String(text || "").replace(/[*_#`{}[\]]+/g, " ").trim();
       if (!clean) return;
+      if (window.AndroidTTS && window.AndroidTTS.speak) {
+        try {
+          setOrbState("speaking");
+          window.AndroidTTS.speak(clean, settings.voiceGender || "male");
+          setTimeout(() => setOrbState("idle"), Math.min(9000, Math.max(2000, clean.length * 65)));
+          return;
+        } catch (e) {}
+      }
+      if (!window.speechSynthesis) { setOrbState("idle"); return; }
       const u = new SpeechSynthesisUtterance(clean);
       u.lang = "hi-IN";
       u.rate = settings.voiceGender === "female" ? 1.04 : 0.96;
@@ -1496,6 +1517,32 @@
     applyTheme();
     renderChat();
     renderNotes();
+
+    function updateTelemetry() {
+      const el = document.getElementById("telemetryStrip");
+      if (!el || !window.AndroidDevice || !window.AndroidDevice.getTelemetry) return;
+      try {
+        const t = JSON.parse(window.AndroidDevice.getTelemetry() || "{}");
+        if (t && typeof t.battery === "number") {
+          el.textContent = `BAT ${t.battery}%${t.charging ? "+" : ""}  |  ${t.freeGb}/${t.totalGb} GB  |  ${t.network}  |  Android ${t.androidVer}`;
+          el.classList.add("show");
+        }
+      } catch (e) {}
+    }
+    updateTelemetry();
+    setInterval(updateTelemetry, 30000);
+    const accBtn = document.getElementById("openAccBtn");
+    if (accBtn) accBtn.onclick = () => { if (window.AndroidDevice) window.AndroidDevice.openSettings("accessibility"); else showToast("Open phone Settings -> Accessibility"); };
+    const infoBtn = document.getElementById("openAppInfoBtn");
+    if (infoBtn) infoBtn.onclick = () => { if (window.AndroidDevice) window.AndroidDevice.openSettings("appinfo"); else showToast("Open phone Settings -> Apps -> Jarvis Friday"); };
+    const clrMemBtn = document.getElementById("clearAllMemoryBtn");
+    if (clrMemBtn) clrMemBtn.onclick = () => {
+      notes = []; chatHistory = [];
+      safeWrite(STORAGE_NOTES, notes); safeWrite(STORAGE_CHAT, chatHistory);
+      if (typeof renderNotes === "function") renderNotes();
+      if (typeof renderChat === "function") renderChat();
+      showToast("Memory & chat cleared");
+    };
   </script>
 </body>
 </html>
