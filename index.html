@@ -742,6 +742,14 @@
         <label for="colabUrlInput">Live Backend URL (Modal / Kaggle)</label>
         <input type="text" id="colabUrlInput" placeholder="https://...modal.run or https://...gradio.live" />
       </div>
+      <div class="field">
+        <label for="groqKeyInput">Free Groq API Key (Optional - Fast 1s Reply)</label>
+        <input type="password" id="groqKeyInput" placeholder="gsk_... (console.groq.com/keys)" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="geminiKeyInput">Free Gemini API Key (Optional Backup)</label>
+        <input type="password" id="geminiKeyInput" placeholder="AIza... (aistudio.google.com/apikey)" autocomplete="off" />
+      </div>
       <button class="save-btn" id="saveSettingsBtn">Save Settings</button>
     </div>
   </div>
@@ -790,7 +798,7 @@
     function safeRead(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
     function safeWrite(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-    let settings = Object.assign({ voiceGender: "male", backendUrl: DEFAULT_BACKEND_URL, voiceEnabled: true }, safeRead(STORAGE_SETTINGS, {}));
+    let settings = Object.assign({ voiceGender: "male", backendUrl: DEFAULT_BACKEND_URL, voiceEnabled: true, groqApiKey: "", geminiApiKey: "" }, safeRead(STORAGE_SETTINGS, {}));
     let chatHistory = safeRead(STORAGE_CHAT, [
       { role: "ai", who: "JARVIS", text: "System online, Pawan. Koi bhi sawaal poochho, YouTube/Facebook kholo, ya bolo 'Friday pe chale jao'.", time: Date.now() }
     ]);
@@ -1162,7 +1170,72 @@
       } catch (e) { return null; }
     }
 
+    function getPersonaPrompt() {
+      const mem = notes.slice(0, 5).map(n => n.text).join("; ");
+      const base = settings.voiceGender === "female"
+        ? "Tum Friday ho, Pawan ki playful, warm, friendly best-friend AI. Natural bolne wali Hinglish mein 1-3 short sentences mein jawab do. Feminine Hindi grammar use karo (kar rahi hoon, bata rahi hoon). Kabhi 'As an AI' ya bullet points mat bolo."
+        : "Tum Jarvis ho, Pawan ka calm, smart, loyal male AI assistant aur dost. Natural Hinglish mein 1-3 short crisp sentences mein jawab do. Masculine Hindi grammar use karo (kar raha hoon, bata raha hoon). Kabhi 'As an AI' mat bolo.";
+      return mem ? `${base} Memory: ${mem}` : base;
+    }
+
+    async function tryDirectApiKeys(text) {
+      const sys = getPersonaPrompt();
+      const hist = chatHistory.slice(-8)
+        .filter(m => String(m.text || "").trim())
+        .map(m => ({ role: m.role === "user" ? "user" : "assistant", content: String(m.text).trim() }));
+
+      const groqKey = (settings.groqApiKey || "").trim();
+      if (groqKey) {
+        try {
+          const r = await fetchTO("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + groqKey },
+            body: JSON.stringify({
+              model: "openai/gpt-oss-120b",
+              reasoning_effort: "low",
+              messages: [{ role: "system", content: sys }, ...hist, { role: "user", content: text }],
+              max_tokens: 180,
+              temperature: 0.55
+            })
+          }, 12000);
+          if (r.ok) {
+            const d = await r.json();
+            const reply = d?.choices?.[0]?.message?.content?.trim();
+            if (reply) return { reply, audioUrl: null, imageUrl: null, action: null };
+          }
+        } catch (e) {}
+      }
+
+      const geminiKey = (settings.geminiApiKey || "").trim();
+      if (geminiKey) {
+        try {
+          const contents = hist.map(m => ({
+            role: m.role === "assistant" ? "model" : "user",
+            parts: [{ text: m.content }]
+          }));
+          contents.push({ role: "user", parts: [{ text }] });
+          const r = await fetchTO(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: sys }] },
+              contents,
+              generationConfig: { maxOutputTokens: 180, temperature: 0.55 }
+            })
+          }, 12000);
+          if (r.ok) {
+            const d = await r.json();
+            const reply = d?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            if (reply) return { reply, audioUrl: null, imageUrl: null, action: null };
+          }
+        } catch (e) {}
+      }
+      return null;
+    }
+
     async function callBackend(text) {
+      const apiRes = await tryDirectApiKeys(text);
+      if (apiRes) return apiRes;
       const base = (settings.backendUrl || "").trim().replace(/\/+$/, "");
       if (!base.startsWith("https://")) return null;
       if (base.includes(".modal.run")) {
@@ -1408,10 +1481,10 @@
     document.getElementById("bentoImg").onclick = () => { textInput.value = "Image banao: "; textInput.focus(); showToast("Prompt likh ke Send dabao"); };
 
     const sBack = document.getElementById("settingsBackdrop"), nBack = document.getElementById("notesBackdrop");
-    const openSettings = () => { document.getElementById("voiceGenderSelect").value = settings.voiceGender; document.getElementById("colabUrlInput").value = settings.backendUrl || DEFAULT_BACKEND_URL; sBack.classList.add("open"); };
+    const openSettings = () => { document.getElementById("voiceGenderSelect").value = settings.voiceGender; document.getElementById("colabUrlInput").value = settings.backendUrl || DEFAULT_BACKEND_URL; document.getElementById("groqKeyInput").value = settings.groqApiKey || ""; document.getElementById("geminiKeyInput").value = settings.geminiApiKey || ""; sBack.classList.add("open"); };
     document.getElementById("settingsBtn").onclick = openSettings; document.getElementById("dockSettings").onclick = openSettings;
     document.getElementById("closeSettingsBtn").onclick = () => sBack.classList.remove("open");
-    document.getElementById("saveSettingsBtn").onclick = () => { settings.voiceGender = document.getElementById("voiceGenderSelect").value; settings.backendUrl = document.getElementById("colabUrlInput").value.trim(); safeWrite(STORAGE_SETTINGS, settings); applyTheme(); sBack.classList.remove("open"); showToast("Settings saved"); };
+    document.getElementById("saveSettingsBtn").onclick = () => { settings.voiceGender = document.getElementById("voiceGenderSelect").value; settings.backendUrl = document.getElementById("colabUrlInput").value.trim(); settings.groqApiKey = document.getElementById("groqKeyInput").value.trim(); settings.geminiApiKey = document.getElementById("geminiKeyInput").value.trim(); safeWrite(STORAGE_SETTINGS, settings); applyTheme(); sBack.classList.remove("open"); showToast("Settings saved"); };
 
     const openNotes = () => { renderNotes(); nBack.classList.add("open"); };
     document.getElementById("notesBtn").onclick = openNotes; document.getElementById("bentoNotes").onclick = openNotes;
