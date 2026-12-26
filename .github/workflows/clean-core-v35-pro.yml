@@ -2523,14 +2523,7 @@ jobs:
               private var params: WindowManager.LayoutParams? = null
               private var tts: TextToSpeech? = null
               private var listening = false
-              private var mainSleeping = false
-              private var mainSilentErrors = 0
               private var sr: SpeechRecognizer? = null
-              private val mainRestartRunnable = Runnable {
-                  if (!mainSleeping && Prefs.isAutoListen(this) && !listening && !isFinishing) {
-                      startVoiceInput(fromAuto = true)
-                  }
-              }
               private var sleeping = false
               private var silentErrors = 0
               private var lastTapMs = 0L
@@ -3042,7 +3035,6 @@ jobs:
                   handler.removeCallbacks(restartRunnable)
                   try { unregisterReceiver(batteryAlertReceiver) } catch (_: Exception) {}
                   try { shakeDetector?.stop() } catch (_: Exception) {}
-                  handler.removeCallbacks(mainRestartRunnable)
                   try { NeuralTtsPlayer.stop() } catch (_: Exception) {}
                   try { NeuralTtsPlayer.stop() } catch (_: Exception) {}
                   try { sr?.destroy() } catch (_: Exception) {}
@@ -3102,6 +3094,13 @@ jobs:
               private var tts: TextToSpeech? = null
               private var sr: SpeechRecognizer? = null
               private var listening = false
+              private var mainSleeping = false
+              private var mainSilentErrors = 0
+              private val mainRestartRunnable = Runnable {
+                  if (!mainSleeping && Prefs.isAutoListen(this) && !listening && !isFinishing) {
+                      startVoiceInput(fromAuto = true)
+                  }
+              }
               private var chat = mutableListOf<Pair<String, String>>()
 
               private lateinit var rootBg: LinearLayout
