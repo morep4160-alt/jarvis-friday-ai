@@ -1,0 +1,2682 @@
+name: Build Jarvis Friday APK (Fusion HUD v3.0)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/clean-core-v3-fusion.yml"
+
+jobs:
+  build-clean-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Fusion HUD v3.0 Kotlin Project
+        run: |
+          mkdir -p clean-app/app/src/main/java/com/pawan/jarvisfriday
+          mkdir -p clean-app/app/src/main/res/values
+          mkdir -p clean-app/app/src/main/res/xml
+
+          cat << 'EOF' > clean-app/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JarvisFridayFusionV3"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > clean-app/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.4.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > clean-app/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.pawan.jarvisfriday"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.pawan.jarvisfriday"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 30
+                  versionName = "3.0-fusion-hud"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Jarvis Friday</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:notificationTimeout="120" />
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
+                  android:usesCleartextTraffic="true">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".FloatingJarvisService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Floating voice assistant bubble overlay" />
+                  </service>
+
+                  <service
+                      android:name=".JarvisAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/Prefs.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          object Prefs {
+              private const val NAME = "jarvis_friday_fusion_v3"
+              const val DEFAULT_MODAL_URL = "https://morep4160-alt--jarvis-friday-live-api.us-east.modal.run"
+
+              private fun sp(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+              fun getMode(ctx: Context): String = sp(ctx).getString("mode", "male") ?: "male"
+              fun setMode(ctx: Context, mode: String) {
+                  sp(ctx).edit().putString("mode", if (mode == "female") "female" else "male").apply()
+              }
+
+              fun isAutoListen(ctx: Context): Boolean = sp(ctx).getBoolean("auto_listen", true)
+              fun setAutoListen(ctx: Context, enabled: Boolean) {
+                  sp(ctx).edit().putBoolean("auto_listen", enabled).apply()
+              }
+
+              fun getGroqKey(ctx: Context): String = sp(ctx).getString("groq_key", "")?.trim() ?: ""
+              fun setGroqKey(ctx: Context, key: String) {
+                  sp(ctx).edit().putString("groq_key", key.trim()).apply()
+              }
+
+              fun getGeminiKey(ctx: Context): String = sp(ctx).getString("gemini_key", "")?.trim() ?: ""
+              fun setGeminiKey(ctx: Context, key: String) {
+                  sp(ctx).edit().putString("gemini_key", key.trim()).apply()
+              }
+
+              fun getModalUrl(ctx: Context): String =
+                  sp(ctx).getString("modal_url", DEFAULT_MODAL_URL)?.trim()?.ifBlank { DEFAULT_MODAL_URL }
+                      ?: DEFAULT_MODAL_URL
+
+              fun setModalUrl(ctx: Context, url: String) {
+                  sp(ctx).edit().putString("modal_url", url.trim().ifBlank { DEFAULT_MODAL_URL }).apply()
+              }
+
+              fun loadChat(ctx: Context): MutableList<Pair<String, String>> {
+                  val out = mutableListOf<Pair<String, String>>()
+                  val raw = sp(ctx).getString("chat", "[]") ?: "[]"
+                  try {
+                      val arr = JSONArray(raw)
+                      for (i in 0 until arr.length()) {
+                          val o = arr.optJSONObject(i) ?: continue
+                          out.add(Pair(o.optString("who", ""), o.optString("text", "")))
+                      }
+                  } catch (_: Exception) {}
+                  return out
+              }
+
+              fun saveChat(ctx: Context, items: List<Pair<String, String>>) {
+                  val arr = JSONArray()
+                  for ((who, text) in items.takeLast(50)) {
+                      arr.put(JSONObject().apply {
+                          put("who", who)
+                          put("text", text)
+                      })
+                  }
+                  sp(ctx).edit().putString("chat", arr.toString()).apply()
+              }
+
+              fun clearChat(ctx: Context) {
+                  sp(ctx).edit().putString("chat", "[]").apply()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/RiskGate.kt
+          package com.pawan.jarvisfriday
+
+          object RiskGate {
+              private val committingWords = setOf(
+                  "send", "resend", "post", "repost", "reply", "tweet", "retweet",
+                  "publish", "submit", "pay", "buy", "purchase", "subscribe",
+                  "donate", "checkout", "transfer", "confirm", "order"
+              )
+              private val deletingWords = setOf("delete", "remove", "erase", "trash")
+
+              fun isRiskyLabel(label: String?): Boolean {
+                  if (label.isNullOrBlank()) return false
+                  val words = label.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+                  if (words.size > 6) return false
+                  return words.any { it in committingWords || it in deletingWords }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/AppScanner.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import android.content.Intent
+          import java.util.Locale
+          import kotlin.math.min
+
+          data class ScannedApp(
+              val label: String,
+              val pkg: String,
+              val normLabel: String
+          )
+
+          object AppScanner {
+              @Volatile private var cache: List<ScannedApp> = emptyList()
+
+              private val aliasMap = mapOf(
+                  "wa" to listOf("whatsapp"),
+                  "whats app" to listOf("whatsapp"),
+                  "what's app" to listOf("whatsapp"),
+                  "whatsup" to listOf("whatsapp"),
+                  "whats up" to listOf("whatsapp"),
+                  "whatsapp" to listOf("whatsapp"),
+                  "व्हाट्सएप" to listOf("whatsapp"),
+                  "व्हाट्स ऐप" to listOf("whatsapp"),
+                  "वाट्सएप" to listOf("whatsapp"),
+                  "insta" to listOf("instagram"),
+                  "insta gram" to listOf("instagram"),
+                  "instagram" to listOf("instagram"),
+                  "इंस्टा" to listOf("instagram"),
+                  "इंस्टाग्राम" to listOf("instagram"),
+                  "yt" to listOf("youtube"),
+                  "you tube" to listOf("youtube"),
+                  "यूट्यूब" to listOf("youtube"),
+                  "fb" to listOf("facebook"),
+                  "face book" to listOf("facebook"),
+                  "फेसबुक" to listOf("facebook"),
+                  "tg" to listOf("telegram"),
+                  "teligram" to listOf("telegram"),
+                  "टेलीग्राम" to listOf("telegram"),
+                  "snap" to listOf("snapchat"),
+                  "स्नैपचैट" to listOf("snapchat"),
+                  "chrome" to listOf("chrome"),
+                  "क्रोम" to listOf("chrome"),
+                  "browser" to listOf("chrome", "browser", "vivo browser"),
+                  "cam" to listOf("camera"),
+                  "कैमरा" to listOf("camera"),
+                  "photo" to listOf("photos", "gallery", "albums"),
+                  "photos" to listOf("photos", "gallery", "albums"),
+                  "gallery" to listOf("gallery", "albums", "photos"),
+                  "गैलरी" to listOf("gallery", "albums", "photos"),
+                  "फोटो" to listOf("photos", "gallery", "albums"),
+                  "setting" to listOf("settings"),
+                  "settings" to listOf("settings"),
+                  "सेटिंग" to listOf("settings"),
+                  "सेटिंग्स" to listOf("settings"),
+                  "calc" to listOf("calculator"),
+                  "कैलकुलेटर" to listOf("calculator"),
+                  "map" to listOf("maps"),
+                  "मैप" to listOf("maps"),
+                  "मैप्स" to listOf("maps"),
+                  "spotify" to listOf("spotify"),
+                  "स्पॉटिफाई" to listOf("spotify"),
+                  "music" to listOf("yt music", "music", "spotify", "i music"),
+                  "play store" to listOf("google play store", "play store"),
+                  "playstore" to listOf("google play store", "play store"),
+                  "प्ले स्टोर" to listOf("google play store", "play store"),
+                  "gmail" to listOf("gmail"),
+                  "जीमेल" to listOf("gmail"),
+                  "mail" to listOf("gmail"),
+                  "clock" to listOf("clock"),
+                  "alarm" to listOf("clock"),
+                  "घड़ी" to listOf("clock"),
+                  "contact" to listOf("contacts"),
+                  "contacts" to listOf("contacts"),
+                  "message" to listOf("messages"),
+                  "messages" to listOf("messages"),
+                  "sms" to listOf("messages"),
+                  "file" to listOf("files", "file manager"),
+                  "files" to listOf("files", "file manager"),
+                  "file manager" to listOf("file manager", "files"),
+                  "phone" to listOf("phone"),
+                  "dialer" to listOf("phone"),
+                  "paytm" to listOf("paytm"),
+                  "पेटीएम" to listOf("paytm"),
+                  "phonepe" to listOf("phonepe"),
+                  "phone pe" to listOf("phonepe"),
+                  "फोनपे" to listOf("phonepe"),
+                  "gpay" to listOf("gpay", "google pay"),
+                  "google pay" to listOf("gpay", "google pay"),
+                  "calendar" to listOf("calendar"),
+                  "कैलेंडर" to listOf("calendar"),
+                  "notes" to listOf("notes", "keep notes"),
+                  "note" to listOf("notes", "keep notes"),
+                  "github" to listOf("github"),
+                  "gemini" to listOf("gemini"),
+                  "capcut" to listOf("capcut"),
+                  "kinemaster" to listOf("kinemaster"),
+                  "vn" to listOf("vn"),
+                  "bgmi" to listOf("battlegrounds mobile india", "bgmi"),
+                  "free fire" to listOf("free fire"),
+                  "chatgpt" to listOf("chatgpt")
+              )
+
+              private val stripWords = Regex(
+                  "\\b(open|kholo|khol|khul|chalu|chalao|start|launch|on|app|apps|application|karo|kar|do|de|please|pls|bhai|yaar|jarvis|friday|mera|meri|mere|mein|me|the|a|an|to|ko)\\b|" +
+                      "(खोलो|खोल|चालू|चलाओ|ऑन|करो|कर|दो|दे|ऐप|एप्प|एप्लीकेशन|भाई|यार|जार्विस|फ्राइडे|मेरा|मेरी|मेरे|प्लीज)",
+                  RegexOption.IGNORE_CASE
+              )
+
+              fun scanAll(ctx: Context, force: Boolean = false): List<ScannedApp> {
+                  if (!force && cache.isNotEmpty()) return cache
+                  val pm = ctx.packageManager
+                  val intent = Intent(Intent.ACTION_MAIN, null).addCategory(Intent.CATEGORY_LAUNCHER)
+                  val resolved = try {
+                      pm.queryIntentActivities(intent, 0)
+                  } catch (_: Exception) {
+                      emptyList()
+                  }
+                  val seen = LinkedHashMap<String, ScannedApp>()
+                  for (ri in resolved) {
+                      val pkg = ri.activityInfo?.packageName ?: continue
+                      if (pkg == ctx.packageName) continue
+                      val label = try {
+                          ri.loadLabel(pm).toString().trim()
+                      } catch (_: Exception) {
+                          pkg
+                      }
+                      if (label.isBlank()) continue
+                      val norm = normalize(label)
+                      if (!seen.containsKey(pkg)) {
+                          seen[pkg] = ScannedApp(label, pkg, norm)
+                      }
+                  }
+                  val sorted = seen.values.sortedBy { it.label.lowercase(Locale.ROOT) }
+                  cache = sorted
+                  return sorted
+              }
+
+              fun getCount(ctx: Context): Int = scanAll(ctx, false).size
+
+              fun cleanQuery(raw: String): String {
+                  return raw.lowercase(Locale.ROOT)
+                      .replace(stripWords, " ")
+                      .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+                      .replace(Regex("\\s+"), " ")
+                      .trim()
+              }
+
+              private fun normalize(s: String): String =
+                  s.lowercase(Locale.ROOT)
+                      .replace(Regex("[^a-z0-9\\s]"), "")
+                      .replace(Regex("\\s+"), " ")
+                      .trim()
+
+              fun findMatch(ctx: Context, rawQuery: String): ScannedApp? {
+                  val apps = scanAll(ctx, false)
+                  if (apps.isEmpty()) return null
+                  val qRaw = rawQuery.lowercase(Locale.ROOT).trim()
+                  val q = cleanQuery(rawQuery)
+                  val qNorm = normalize(q)
+
+                  val candidateTerms = mutableListOf<String>()
+                  for ((k, targets) in aliasMap) {
+                      if (q == k || qRaw.contains(k)) candidateTerms.addAll(targets)
+                  }
+                  if (qNorm.isNotBlank()) candidateTerms.add(qNorm)
+                  if (q.isNotBlank() && q != qNorm) candidateTerms.add(q)
+
+                  val uniqueTerms = candidateTerms.distinct().filter { it.length >= 2 }
+                  if (uniqueTerms.isEmpty()) return null
+
+                  for (term in uniqueTerms) {
+                      val t = normalize(term)
+                      if (t.isBlank()) continue
+                      apps.firstOrNull { it.normLabel == t }?.let { return it }
+                  }
+                  for (term in uniqueTerms) {
+                      val t = normalize(term)
+                      if (t.length < 3) continue
+                      apps.filter { it.normLabel.startsWith(t) }
+                          .minByOrNull { it.normLabel.length }?.let { return it }
+                  }
+                  for (term in uniqueTerms) {
+                      val t = normalize(term)
+                      if (t.length < 3) continue
+                      apps.filter { it.normLabel.contains(t) || it.pkg.lowercase(Locale.ROOT).contains(t.replace(" ", "")) }
+                          .minByOrNull { it.normLabel.length }?.let { return it }
+                  }
+                  var bestApp: ScannedApp? = null
+                  var bestDist = Int.MAX_VALUE
+                  for (term in uniqueTerms) {
+                      val t = normalize(term).replace(" ", "")
+                      if (t.length < 4) continue
+                      val maxAllowed = if (t.length <= 5) 1 else if (t.length <= 8) 2 else 3
+                      for (app in apps) {
+                          val a = app.normLabel.replace(" ", "")
+                          if (a.length < 3) continue
+                          val d = levenshtein(t, a)
+                          if (d <= maxAllowed && d < bestDist) {
+                              bestDist = d
+                              bestApp = app
+                          }
+                      }
+                  }
+                  return bestApp
+              }
+
+              fun launchApp(ctx: Context, app: ScannedApp): Boolean {
+                  return try {
+                      val launch = ctx.packageManager.getLaunchIntentForPackage(app.pkg) ?: return false
+                      launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                      ctx.startActivity(launch)
+                      true
+                  } catch (_: Exception) {
+                      false
+                  }
+              }
+
+              fun findAndLaunch(ctx: Context, rawQuery: String): ScannedApp? {
+                  val matched = findMatch(ctx, rawQuery) ?: return null
+                  return if (launchApp(ctx, matched)) matched else null
+              }
+
+              private fun levenshtein(a: String, b: String): Int {
+                  val m = a.length
+                  val n = b.length
+                  val dp = IntArray(n + 1) { it }
+                  for (i in 1..m) {
+                      var prev = dp[0]
+                      dp[0] = i
+                      for (j in 1..n) {
+                          val temp = dp[j]
+                          val cost = if (a[i - 1] == b[j - 1]) 0 else 1
+                          dp[j] = min(min(dp[j] + 1, dp[j - 1] + 1), prev + cost)
+                          prev = temp
+                      }
+                  }
+                  return dp[n]
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/FusionOrbView.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.LinearGradient
+          import android.graphics.Paint
+          import android.graphics.RadialGradient
+          import android.graphics.RectF
+          import android.graphics.Shader
+          import android.view.View
+          import kotlin.math.PI
+          import kotlin.math.abs
+          import kotlin.math.cos
+          import kotlin.math.sin
+
+          class FusionOrbView(
+              context: Context,
+              private val isMini: Boolean = false
+          ) : View(context) {
+
+              enum class OrbState { IDLE, LISTENING, THINKING, SPEAKING, SLEEP }
+
+              @Volatile var state: OrbState = OrbState.IDLE
+                  set(value) { field = value; postInvalidateOnAnimation() }
+
+              @Volatile var isFemale: Boolean = false
+                  set(value) { field = value; postInvalidateOnAnimation() }
+
+              @Volatile var rmsLevel: Float = 0f
+              @Volatile var batPct: Int = 80
+              @Volatile var freeGb: Long = 0L
+              @Volatile var netLabel: String = "5G"
+              @Volatile var appCount: Int = 0
+
+              private var phase = 0f
+              private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+              private val rectF = RectF()
+
+              private fun primaryColor(): Int = when (state) {
+                  OrbState.LISTENING -> Color.parseColor("#22C55E")
+                  OrbState.THINKING -> Color.parseColor("#F59E0B")
+                  OrbState.SLEEP -> Color.parseColor("#475569")
+                  else -> if (isFemale) Color.parseColor("#EC4899") else Color.parseColor("#06B6D4")
+              }
+
+              private fun secondaryColor(): Int = when (state) {
+                  OrbState.LISTENING -> Color.parseColor("#38BDF8")
+                  OrbState.THINKING -> Color.parseColor("#FDE68A")
+                  OrbState.SLEEP -> Color.parseColor("#334155")
+                  else -> if (isFemale) Color.parseColor("#FBBF24") else Color.parseColor("#7C3AED")
+              }
+
+              private fun highlightColor(): Int = when (state) {
+                  OrbState.LISTENING -> Color.parseColor("#BBF7D0")
+                  OrbState.THINKING -> Color.parseColor("#FEF08A")
+                  OrbState.SLEEP -> Color.parseColor("#64748B")
+                  else -> if (isFemale) Color.parseColor("#FDA4AF") else Color.parseColor("#7DD3FC")
+              }
+
+              override fun onDraw(canvas: Canvas) {
+                  super.onDraw(canvas)
+                  val w = width.toFloat()
+                  val h = height.toFloat()
+                  if (w <= 0f || h <= 0f) return
+                  val cx = w / 2f
+                  val cy = h / 2f
+                  val maxR = (minOf(w, h) / 2f) * 0.94f
+                  val pCol = primaryColor()
+                  val sCol = secondaryColor()
+                  val hCol = highlightColor()
+
+                  val speed = when (state) {
+                      OrbState.THINKING -> 0.088f
+                      OrbState.SPEAKING -> 0.072f
+                      OrbState.LISTENING -> 0.056f
+                      OrbState.SLEEP -> 0.008f
+                      OrbState.IDLE -> 0.024f
+                  }
+                  phase += speed
+                  val pulse = 1f + sin(phase * 2f) * when (state) {
+                      OrbState.LISTENING -> 0.06f + (rmsLevel.coerceIn(0f, 10f) * 0.006f)
+                      OrbState.SPEAKING -> 0.05f
+                      OrbState.THINKING -> 0.04f
+                      OrbState.SLEEP -> 0.01f
+                      OrbState.IDLE -> 0.025f
+                  }
+
+                  // 1. Volumetric plasma / aurora ambient glow (#6 + #10)
+                  paint.style = Paint.Style.FILL
+                  val glowR = (maxR * 0.98f * pulse).coerceAtMost(maxR)
+                  paint.shader = RadialGradient(
+                      cx, cy, glowR,
+                      intArrayOf(
+                          Color.argb(if (state == OrbState.SLEEP) 40 else 105, Color.red(pCol), Color.green(pCol), Color.blue(pCol)),
+                          Color.argb(if (state == OrbState.SLEEP) 15 else 55, Color.red(sCol), Color.green(sCol), Color.blue(sCol)),
+                          Color.argb(0, 0, 0, 0)
+                      ),
+                      floatArrayOf(0f, 0.55f, 1f),
+                      Shader.TileMode.CLAMP
+                  )
+                  canvas.drawCircle(cx, cy, glowR, paint)
+                  paint.shader = null
+
+                  // 2. Stark Tactical Curved Gauges (only on full HUD) (#7)
+                  if (!isMini) {
+                      val gR = maxR * 0.88f
+                      rectF.set(cx - gR, cy - gR, cx + gR, cy + gR)
+                      paint.style = Paint.Style.STROKE
+                      paint.strokeCap = Paint.Cap.ROUND
+                      paint.strokeWidth = 7f
+
+                      // Track background arcs
+                      paint.color = Color.argb(45, Color.red(pCol), Color.green(pCol), Color.blue(pCol))
+                      canvas.drawArc(rectF, 200f, 52f, false, paint) // top-left BAT
+                      canvas.drawArc(rectF, 288f, 52f, false, paint) // top-right GB
+                      canvas.drawArc(rectF, 128f, 44f, false, paint) // bot-left NET
+                      canvas.drawArc(rectF, 8f, 44f, false, paint)   // bot-right APPS
+
+                      // Live filled gauge arcs
+                      paint.color = pCol
+                      paint.alpha = if (state == OrbState.SLEEP) 110 else 235
+                      canvas.drawArc(rectF, 200f, 52f * (batPct.coerceIn(0, 100) / 100f), false, paint)
+                      paint.color = sCol
+                      paint.alpha = if (state == OrbState.SLEEP) 100 else 220
+                      canvas.drawArc(rectF, 288f, 52f * 0.72f, false, paint)
+                      paint.color = hCol
+                      canvas.drawArc(rectF, 128f, 44f * 0.85f, false, paint)
+                      paint.color = pCol
+                      canvas.drawArc(rectF, 8f, 44f * 0.9f, false, paint)
+
+                      // Crisp micro labels on Stark brackets
+                      paint.style = Paint.Style.FILL
+                      paint.color = Color.parseColor("#CBD5E1")
+                      paint.textSize = maxR * 0.085f
+                      paint.textAlign = Paint.Align.LEFT
+                      canvas.drawText("BAT $batPct%", cx - maxR * 0.96f, cy - maxR * 0.62f, paint)
+                      canvas.drawText(netLabel, cx - maxR * 0.96f, cy + maxR * 0.72f, paint)
+                      paint.textAlign = Paint.Align.RIGHT
+                      canvas.drawText("${freeGb}GB", cx + maxR * 0.96f, cy - maxR * 0.62f, paint)
+                      canvas.drawText("${appCount} APPS", cx + maxR * 0.96f, cy + maxR * 0.72f, paint)
+                  }
+
+                  // 3. Rotating layered Arc-Reactor / Silk ribbons (#6 + #7 + #10)
+                  paint.style = Paint.Style.STROKE
+                  paint.strokeCap = Paint.Cap.ROUND
+                  val rOuter = maxR * (if (isMini) 0.86f else 0.70f)
+                  rectF.set(cx - rOuter, cy - rOuter, cx + rOuter, cy + rOuter)
+                  paint.strokeWidth = if (isMini) 5f else 5.5f
+                  paint.shader = LinearGradient(cx - rOuter, cy - rOuter, cx + rOuter, cy + rOuter, pCol, sCol, Shader.TileMode.CLAMP)
+                  paint.alpha = if (state == OrbState.SLEEP) 105 else 245
+                  val deg1 = (phase * 57.3f) % 360f
+                  canvas.drawArc(rectF, deg1, 108f, false, paint)
+                  canvas.drawArc(rectF, deg1 + 142f, 78f, false, paint)
+                  canvas.drawArc(rectF, deg1 + 252f, 82f, false, paint)
+                  paint.shader = null
+
+                  if (!isMini) {
+                      // Secondary counter-rotating orbital silk ring
+                      val rMid = maxR * 0.58f
+                      rectF.set(cx - rMid, cy - rMid, cx + rMid, cy + rMid)
+                      paint.strokeWidth = 3f
+                      paint.color = hCol
+                      paint.alpha = if (state == OrbState.SLEEP) 75 else 190
+                      val deg2 = (-phase * 82f) % 360f
+                      for (i in 0 until 6) canvas.drawArc(rectF, deg2 + i * 60f, 36f, false, paint)
+
+                      // Fine Stark dial ticks
+                      val rT1 = maxR * 0.49f
+                      val rT2 = maxR * 0.535f
+                      paint.strokeWidth = 2f
+                      paint.color = pCol
+                      paint.alpha = 140
+                      for (i in 0 until 24) {
+                          val ang = (i * 15.0 + phase * 18.0) * PI / 180.0
+                          canvas.drawLine(
+                              cx + (rT1 * cos(ang)).toFloat(), cy + (rT1 * sin(ang)).toFloat(),
+                              cx + (rT2 * cos(ang)).toFloat(), cy + (rT2 * sin(ang)).toFloat(),
+                              paint
+                          )
+                      }
+                  }
+
+                  // 4. Inner swirling 3D liquid glass sphere
+                  val coreR = maxR * (if (isMini) 0.62f else 0.42f)
+                  paint.style = Paint.Style.FILL
+                  paint.shader = RadialGradient(
+                      cx - coreR * 0.22f, cy - coreR * 0.22f, coreR * 1.15f,
+                      intArrayOf(
+                          Color.argb(235, Color.red(hCol), Color.green(hCol), Color.blue(hCol)),
+                          Color.argb(220, Color.red(pCol), Color.green(pCol), Color.blue(pCol)),
+                          Color.argb(240, Color.red(sCol), Color.green(sCol), Color.blue(sCol)),
+                          Color.parseColor("#040712")
+                      ),
+                      floatArrayOf(0f, 0.36f, 0.72f, 1f),
+                      Shader.TileMode.CLAMP
+                  )
+                  canvas.drawCircle(cx, cy, coreR, paint)
+                  paint.shader = null
+
+                  // Flowing inner energy ribbons (Friday Silk / Jarvis Plasma feel)
+                  paint.style = Paint.Style.STROKE
+                  paint.strokeWidth = if (isMini) 2.2f else 3f
+                  paint.color = Color.WHITE
+                  paint.alpha = if (state == OrbState.SLEEP) 50 else 120
+                  val sw = coreR * 0.76f
+                  rectF.set(cx - sw, cy - sw * 0.45f, cx + sw, cy + sw * 0.45f)
+                  canvas.save()
+                  canvas.rotate((phase * 48f) % 360f, cx, cy)
+                  canvas.drawOval(rectF, paint)
+                  canvas.rotate(62f, cx, cy)
+                  paint.alpha = if (state == OrbState.SLEEP) 40 else 95
+                  canvas.drawOval(rectF, paint)
+                  canvas.restore()
+
+                  // Crisp neon rim
+                  paint.style = Paint.Style.STROKE
+                  paint.strokeWidth = if (isMini) 3f else 3.5f
+                  paint.color = hCol
+                  paint.alpha = if (state == OrbState.SLEEP) 115 else 240
+                  canvas.drawCircle(cx, cy, coreR, paint)
+
+                  // 5. Center core icon / audio equalizer bars
+                  if (isMini) {
+                      paint.style = Paint.Style.FILL
+                      paint.color = Color.WHITE
+                      paint.alpha = 245
+                      paint.textAlign = Paint.Align.CENTER
+                      paint.textSize = coreR * 0.85f
+                      val glyph = when (state) {
+                          OrbState.LISTENING -> "●"
+                          OrbState.SLEEP -> "Z"
+                          else -> if (isFemale) "F" else "J"
+                      }
+                      val yOff = (paint.descent() + paint.ascent()) / 2f
+                      canvas.drawText(glyph, cx, cy - yOff, paint)
+                  } else {
+                      paint.style = Paint.Style.FILL
+                      paint.color = Color.WHITE
+                      val nBars = 7
+                      val spacing = coreR * 0.21f
+                      val barW = coreR * 0.095f
+                      val startX = cx - ((nBars - 1) * spacing) / 2f
+                      for (i in 0 until nBars) {
+                          val amp = when (state) {
+                              OrbState.SPEAKING -> 0.28f + 0.56f * abs(sin(phase * 3.3f + i * 0.85f))
+                              OrbState.LISTENING -> 0.24f + (0.46f + rmsLevel.coerceIn(0f, 8f) * 0.04f) * abs(sin(phase * 2.6f + i * 0.72f))
+                              OrbState.THINKING -> 0.20f + 0.42f * abs(sin(phase * 4.5f + i * 1.1f))
+                              OrbState.SLEEP -> 0.09f
+                              OrbState.IDLE -> 0.16f + 0.16f * abs(sin(phase * 1.4f + i * 0.6f))
+                          }
+                          val halfH = (coreR * 0.44f * amp).coerceAtLeast(4f)
+                          val bx = startX + i * spacing
+                          paint.alpha = if (state == OrbState.SLEEP) 110 else 245
+                          rectF.set(bx - barW / 2f, cy - halfH, bx + barW / 2f, cy + halfH)
+                          canvas.drawRoundRect(rectF, barW, barW, paint)
+                      }
+                  }
+
+                  if (visibility == VISIBLE) {
+                      postInvalidateDelayed(if (state == OrbState.SLEEP) 65L else 30L)
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/RingGaugeView.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import android.graphics.Canvas
+          import android.graphics.Color
+          import android.graphics.Paint
+          import android.graphics.RectF
+          import android.view.View
+
+          class RingGaugeView(context: Context) : View(context) {
+              var percent: Int = 80
+                  set(value) { field = value.coerceIn(0, 100); invalidate() }
+              var ringColor: Int = Color.parseColor("#06B6D4")
+                  set(value) { field = value; invalidate() }
+              var centerText: String = "80%"
+                  set(value) { field = value; invalidate() }
+              var subText: String = "5G"
+                  set(value) { field = value; invalidate() }
+
+              private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+              private val rectF = RectF()
+
+              override fun onDraw(canvas: Canvas) {
+                  super.onDraw(canvas)
+                  val w = width.toFloat()
+                  val h = height.toFloat()
+                  val r = (minOf(w, h) / 2f) * 0.82f
+                  val cx = w / 2f
+                  val cy = h / 2f
+                  rectF.set(cx - r, cy - r, cx + r, cy + r)
+
+                  paint.style = Paint.Style.STROKE
+                  paint.strokeWidth = r * 0.19f
+                  paint.strokeCap = Paint.Cap.ROUND
+                  paint.color = Color.parseColor("#1E293B")
+                  canvas.drawCircle(cx, cy, r, paint)
+
+                  paint.color = ringColor
+                  canvas.drawArc(rectF, -90f, 360f * (percent / 100f), false, paint)
+
+                  paint.style = Paint.Style.FILL
+                  paint.textAlign = Paint.Align.CENTER
+                  paint.color = Color.WHITE
+                  paint.textSize = r * 0.44f
+                  canvas.drawText(centerText, cx, cy + r * 0.08f, paint)
+                  paint.color = Color.parseColor("#94A3B8")
+                  paint.textSize = r * 0.25f
+                  canvas.drawText(subText, cx, cy + r * 0.40f, paint)
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/JarvisAccessibilityService.kt
+          package com.pawan.jarvisfriday
+
+          import android.accessibilityservice.AccessibilityService
+          import android.accessibilityservice.GestureDescription
+          import android.graphics.Path
+          import android.graphics.Rect
+          import android.os.Build
+          import android.os.Handler
+          import android.os.Looper
+          import android.view.accessibility.AccessibilityEvent
+          import android.view.accessibility.AccessibilityNodeInfo
+
+          class JarvisAccessibilityService : AccessibilityService() {
+              companion object {
+                  @Volatile var instance: JarvisAccessibilityService? = null
+              }
+
+              private val handler = Handler(Looper.getMainLooper())
+
+              override fun onServiceConnected() {
+                  super.onServiceConnected()
+                  instance = this
+              }
+
+              override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
+              override fun onInterrupt() {}
+
+              override fun onDestroy() {
+                  if (instance === this) instance = null
+                  super.onDestroy()
+              }
+
+              fun performHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
+              fun performBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
+              fun performRecents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
+              fun scrollScreen(down: Boolean): Boolean {
+                  if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+                  val dm = resources.displayMetrics
+                  val x = dm.widthPixels * 0.5f
+                  val y1 = if (down) dm.heightPixels * 0.72f else dm.heightPixels * 0.28f
+                  val y2 = if (down) dm.heightPixels * 0.28f else dm.heightPixels * 0.72f
+                  val path = Path().apply { moveTo(x, y1); lineTo(x, y2) }
+                  val stroke = GestureDescription.StrokeDescription(path, 0, 320)
+                  return dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+              }
+
+              fun readVisibleText(maxChars: Int = 500): String {
+                  val root = rootInActiveWindow ?: return ""
+                  val sb = StringBuilder()
+                  fun walk(node: AccessibilityNodeInfo?) {
+                      if (node == null || sb.length >= maxChars) return
+                      val t = node.text?.toString()?.trim()
+                      if (!t.isNullOrBlank()) sb.append(t).append(". ")
+                      for (i in 0 until node.childCount) walk(node.getChild(i))
+                  }
+                  walk(root)
+                  return sb.toString().trim().take(maxChars)
+              }
+
+              fun scheduleYouTubeFirstVideoTap() {
+                  handler.postDelayed({ tapCenterTopVideo() }, 2400L)
+                  handler.postDelayed({ tapCenterTopVideo() }, 4000L)
+              }
+
+              private fun tapCenterTopVideo() {
+                  val root = rootInActiveWindow ?: return
+                  val pkg = root.packageName?.toString() ?: ""
+                  if (!pkg.contains("youtube")) return
+                  val dm = resources.displayMetrics
+                  val x = dm.widthPixels * 0.5f
+                  val y = dm.heightPixels * 0.36f
+                  val path = Path().apply { moveTo(x, y) }
+                  val stroke = GestureDescription.StrokeDescription(path, 0, 70)
+                  dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+              }
+
+              fun clickByText(rawTarget: String): String {
+                  val target = rawTarget.trim().lowercase()
+                  if (target.isBlank()) return "not_found"
+                  val root = rootInActiveWindow ?: return "not_found"
+                  var foundNode: AccessibilityNodeInfo? = null
+
+                  fun walk(node: AccessibilityNodeInfo?) {
+                      if (node == null || foundNode != null) return
+                      val t = node.text?.toString()?.trim()?.lowercase() ?: ""
+                      val d = node.contentDescription?.toString()?.trim()?.lowercase() ?: ""
+                      if (t == target || d == target || (target.length >= 3 && (t.contains(target) || d.contains(target)))) {
+                          foundNode = node
+                          return
+                      }
+                      for (i in 0 until node.childCount) walk(node.getChild(i))
+                  }
+                  walk(root)
+                  val n = foundNode ?: return "not_found"
+                  val label = n.text?.toString()?.ifBlank { n.contentDescription?.toString() } ?: ""
+                  if (RiskGate.isRiskyLabel(label)) return "blocked"
+
+                  var curr: AccessibilityNodeInfo? = n
+                  while (curr != null) {
+                      if (curr.isClickable && curr.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return "ok"
+                      curr = curr.parent
+                  }
+                  val rect = Rect()
+                  n.getBoundsInScreen(rect)
+                  if (!rect.isEmpty && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                      val path = Path().apply { moveTo(rect.exactCenterX(), rect.exactCenterY()) }
+                      val stroke = GestureDescription.StrokeDescription(path, 0, 60)
+                      dispatchGesture(GestureDescription.Builder().addStroke(stroke).build(), null, null)
+                      return "ok"
+                  }
+                  return "not_found"
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/BrainEngine.kt
+          package com.pawan.jarvisfriday
+
+          import android.Manifest
+          import android.content.Context
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.hardware.camera2.CameraManager
+          import android.media.AudioManager
+          import android.net.Uri
+          import android.provider.AlarmClock
+          import android.provider.ContactsContract
+          import androidx.core.content.ContextCompat
+          import org.json.JSONArray
+          import org.json.JSONObject
+          import java.net.HttpURLConnection
+          import java.net.URL
+          import java.util.Locale
+
+          object BrainEngine {
+              const val ACTION_SLEEP = "__SLEEP__"
+
+              fun handleCommandAsync(
+                  ctx: Context,
+                  rawText: String,
+                  history: List<Pair<String, String>>,
+                  onReply: (reply: String, source: String) -> Unit
+              ) {
+                  val text = rawText.trim()
+                  if (text.isBlank()) return
+                  val low = text.lowercase(Locale.ROOT)
+                  var mode = Prefs.getMode(ctx)
+                  val isF: () -> Boolean = { mode == "female" }
+
+                  // 0. Sleep / Pause
+                  if (low == "so jao" || low == "sleep" || low == "sleep mode" || low == "ruk jao" ||
+                      low == "chup ho jao" || low == "stop listening" || low == "band ho jao" ||
+                      low.contains("so jao") || low.contains("sleep mode mein") || low.contains("सो जाओ") ||
+                      low.contains("रुक जाओ") || low.contains("चुप हो जाओ")
+                  ) {
+                      onReply(ACTION_SLEEP, "sleep")
+                      return
+                  }
+
+                  // 1. Mode switch
+                  if ((low.contains("friday") || low.contains("फ्राइडे")) &&
+                      (low.contains("mode") || low.contains("switch") || low.contains("on") || low.contains("bulao") || low.contains("आओ") || low.contains("lagao"))
+                  ) {
+                      Prefs.setMode(ctx, "female")
+                      mode = "female"
+                      onReply("Arre hey Pawan! Friday aa gayi... bolo kya kaam hai?", "local")
+                      return
+                  }
+                  if ((low.contains("jarvis") || low.contains("जार्विस")) &&
+                      (low.contains("mode") || low.contains("switch") || low.contains("on") || low.contains("bulao") || low.contains("आओ") || low.contains("lagao"))
+                  ) {
+                      Prefs.setMode(ctx, "male")
+                      mode = "male"
+                      onReply("Jarvis online, Pawan. Boliye kya kaam hai?", "local")
+                      return
+                  }
+
+                  // 2. Rescan all installed apps
+                  if ((low.contains("scan") || low.contains("स्कैन")) && (low.contains("app") || low.contains("phone") || low.contains("ऐप"))) {
+                      val count = AppScanner.scanAll(ctx, true).size
+                      onReply(
+                          if (isF()) "Poora phone scan kar liya! Total $count apps mil gaye — ab koi bhi app bolo, khol dungi!"
+                          else "Poora phone scan ho gaya. Total $count apps ready hain, koi bhi naam bolo.",
+                          "local"
+                      )
+                      return
+                  }
+
+                  // 3. Accessibility actions
+                  val acc = JarvisAccessibilityService.instance
+                  when {
+                      low == "home" || low.contains("ghar jao") || low.contains("home screen") || low.contains("होम") -> {
+                          if (acc?.performHome() == true) onReply("Home screen par aa gaya.", "local")
+                          else onReply("Pehle Accessibility ON karo, Pawan.", "local")
+                          return
+                      }
+                      low == "back" || low.contains("peeche jao") || low.contains("piche jao") || low.contains("पीछे जाओ") -> {
+                          if (acc?.performBack() == true) onReply("Peeche aa gaya.", "local")
+                          else onReply("Pehle Accessibility ON karo, Pawan.", "local")
+                          return
+                      }
+                      low.contains("recent") || low.contains("background apps") -> {
+                          if (acc?.performRecents() == true) onReply("Recent apps khol diya.", "local")
+                          else onReply("Pehle Accessibility ON karo, Pawan.", "local")
+                          return
+                      }
+                      low.contains("scroll down") || low.contains("neeche karo") || low.contains("niche karo") || low.contains("नीचे करो") -> {
+                          acc?.scrollScreen(true)
+                          onReply("Neeche scroll kar diya.", "local")
+                          return
+                      }
+                      low.contains("scroll up") || low.contains("upar karo") || low.contains("ऊपर करो") -> {
+                          acc?.scrollScreen(false)
+                          onReply("Upar scroll kar diya.", "local")
+                          return
+                      }
+                      low.contains("read screen") || low.contains("screen padho") || low.contains("स्क्रीन पढ़ो") -> {
+                          val t = acc?.readVisibleText() ?: ""
+                          onReply(if (t.isNotBlank()) t else "Accessibility ON karo ya screen par text nahi mila.", "local")
+                          return
+                      }
+                      low.startsWith("tap ") || low.startsWith("click ") || low.contains("dabao") || low.contains("दबाओ") -> {
+                          val target = low.replace(Regex("(tap|click|press|dabao|दबाओ|button|karo|करो)"), "").trim()
+                          when (acc?.clickByText(target) ?: "no_service") {
+                              "ok" -> onReply("$target par tap kar diya.", "local")
+                              "blocked" -> onReply("Safety guard: ye risky button hai, khud dabao.", "local")
+                              "no_service" -> onReply("Pehle Accessibility ON karo, Pawan.", "local")
+                              else -> onReply("$target button screen par nahi mila.", "local")
+                          }
+                          return
+                      }
+                  }
+
+                  // 4. WhatsApp draft
+                  if ((low.contains("whatsapp") || low.contains("whats app") || low.contains("whatsup") || low.contains("व्हाट्सएप")) &&
+                      (low.contains("message") || low.contains("msg") || low.contains("send") ||
+                       low.contains("likho") || low.contains("bhejo") || low.contains("मैसेज") ||
+                       low.contains("भेजो") || low.contains("लिखो"))
+                  ) {
+                      val m = Regex("(?:ko|to|को)\\s+([^\\s,]+(?:\\s+[^\\s,]+)?)\\s+(?:ko|message|msg|saying|ki|कि|मैसेज|बोलो|लिखो)?\\s*(.+)", RegexOption.IGNORE_CASE).find(text)
+                      if (m != null) {
+                          val who = m.groupValues[1].trim()
+                          val msg = m.groupValues[2]
+                              .replace(Regex("^(?:whatsapp|par|pe|mein|me|ko|ki|message|msg|bhejo|likho|send|मैसेज|भेजो|लिखो|पर|में|कि)\\s+", RegexOption.IGNORE_CASE), "")
+                              .trim()
+                          val contact = findContact(ctx, who)
+                          if (contact != null && msg.isNotBlank()) {
+                              var num = contact.second
+                              if (num.length == 10 && !num.startsWith("+")) num = "91$num"
+                              openUrl(ctx, "https://api.whatsapp.com/send?phone=${num.replace("+", "")}&text=${Uri.encode(msg)}")
+                              onReply(if (isF()) "Lo ji, ${contact.first} ka WhatsApp chat ready hai—bas Send dabao!" else "${contact.first} ka WhatsApp chat ready hai, Send dabao.", "local")
+                              return
+                          }
+                      }
+                      val app = AppScanner.findAndLaunch(ctx, "whatsapp")
+                      if (app != null) onReply(if (isF()) "Lo ji, ${app.label} khol diya!" else "${app.label} khol raha hoon.", "local")
+                      else onReply("WhatsApp install nahi mila.", "local")
+                      return
+                  }
+
+                  // 5. YouTube search + auto-play
+                  if (low.contains("youtube") || low.contains("you tube") || low.contains("यूट्यूब")) {
+                      val wantsSearch = low.contains("search") || low.contains("play") || low.contains("song") ||
+                          low.contains("video") || low.contains("chalao") || low.contains("lagao") ||
+                          low.contains("सर्च") || low.contains("चलाओ") || low.contains("लगाओ") || low.contains("गाना")
+                      if (wantsSearch) {
+                          val q = text.replace(Regex("(youtube|you tube|यूट्यूब|par|pe|se|mein|me|open|kholo|search|play|song|video|chalao|lagao|karo|ki|सर्च|चलाओ|लगाओ|खोलो|पर|में|से|की)", RegexOption.IGNORE_CASE), " ")
+                              .replace(Regex("\\s+"), " ").trim()
+                          if (q.length >= 2) {
+                              openUrl(ctx, "https://www.youtube.com/results?search_query=${Uri.encode(q)}")
+                              acc?.scheduleYouTubeFirstVideoTap()
+                              onReply(if (isF()) "Lo ji, YouTube par $q chala rahi hoon!" else "YouTube par $q search kar raha hoon.", "local")
+                              return
+                          }
+                      }
+                      val yt = AppScanner.findAndLaunch(ctx, "youtube")
+                      if (yt != null) onReply(if (isF()) "Lo ji, YouTube khol diya!" else "YouTube khol raha hoon.", "local")
+                      else openUrl(ctx, "https://www.youtube.com")
+                      return
+                  }
+
+                  // 6. Volume, Flashlight, Timer, Call, Google search
+                  if (low.contains("volume") || low.contains("awaz") || low.contains("awaaz") || low.contains("आवाज") || low.contains("mute")) {
+                      val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                      val pct = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
+                      when {
+                          low.contains("mute") || low.contains("silent") || low.contains("zero") -> {
+                              am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI)
+                              onReply("Volume mute kar diya.", "local")
+                          }
+                          low.contains("full") || low.contains("max") -> {
+                              am.setStreamVolume(AudioManager.STREAM_MUSIC, max, AudioManager.FLAG_SHOW_UI)
+                              onReply("Volume full kar diya.", "local")
+                          }
+                          pct != null -> {
+                              am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * pct.coerceIn(0, 100)) / 100, AudioManager.FLAG_SHOW_UI)
+                              onReply("Volume $pct percent kar diya.", "local")
+                          }
+                          low.contains("badhao") || low.contains("increase") || low.contains("up") || low.contains("बढ़ाओ") -> {
+                              am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI)
+                              onReply("Volume badha diya.", "local")
+                          }
+                          else -> {
+                              am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI)
+                              onReply("Volume kam kar diya.", "local")
+                          }
+                      }
+                      return
+                  }
+
+                  if (low.contains("flashlight") || low.contains("torch") || low.contains("टॉर्च")) {
+                      val off = low.contains("off") || low.contains("band") || low.contains("बंद")
+                      try {
+                          val cm = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+                          val id = cm.cameraIdList.firstOrNull()
+                          if (id != null) cm.setTorchMode(id, !off)
+                          onReply(if (off) "Flashlight band kar di." else "Flashlight ON kar di.", "local")
+                      } catch (_: Exception) {
+                          onReply("Flashlight toggle nahi ho payi.", "local")
+                      }
+                      return
+                  }
+
+                  if (low.contains("timer") || low.contains("टाइमर")) {
+                      val n = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 5
+                      val sec = if (low.contains("sec")) n else n * 60
+                      try {
+                          ctx.startActivity(Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                              putExtra(AlarmClock.EXTRA_LENGTH, sec)
+                              putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                          })
+                          onReply("Timer set kar diya.", "local")
+                      } catch (_: Exception) {
+                          onReply("Timer set nahi ho paya.", "local")
+                      }
+                      return
+                  }
+
+                  if (low.contains("call") || low.contains("dial") || low.contains("कॉल")) {
+                      val digits = text.replace(Regex("[^0-9+]"), "")
+                      if (digits.length >= 6) {
+                          openUrl(ctx, "tel:$digits")
+                          onReply("Dial kar raha hoon.", "local")
+                          return
+                      }
+                      val name = text.replace(Regex("(call|dial|phone|lagao|karo|ko|to|कॉल|लगाओ|करो|को)", RegexOption.IGNORE_CASE), "").trim()
+                      val c = findContact(ctx, name)
+                      if (c != null) {
+                          openUrl(ctx, "tel:${c.second}")
+                          onReply("${c.first} ko call dial kar raha hoon.", "local")
+                      } else {
+                          openUrl(ctx, "tel:")
+                          onReply("Contact nahi mila, dialer khol diya.", "local")
+                      }
+                      return
+                  }
+
+                  if ((low.contains("google") || low.contains("गूगल")) && (low.contains("search") || low.contains("सर्च"))) {
+                      val q = text.replace(Regex("(google|गूगल|par|pe|on|search|karo|सर्च|करो|पर)", RegexOption.IGNORE_CASE), "").trim()
+                      openUrl(ctx, "https://www.google.com/search?q=${Uri.encode(q)}")
+                      onReply("Google par $q search kar raha hoon.", "local")
+                      return
+                  }
+
+                  // 7. UNIVERSAL PHONE-WIDE APP LAUNCHER
+                  val hasOpenIntent = Regex(
+                      "(open|khol|chalu|chalao|launch|start|खोल|चालू|चलाओ|ऑन कर|on kar)",
+                      RegexOption.IGNORE_CASE
+                  ).containsMatchIn(low)
+                  val shortSingleWord = low.split(Regex("\\s+")).size <= 2
+                  if (hasOpenIntent || shortSingleWord) {
+                      val matched = AppScanner.findAndLaunch(ctx, text)
+                      if (matched != null) {
+                          onReply(
+                              if (isF()) "Lo ji, ${matched.label} khol diya!"
+                              else "${matched.label} khol raha hoon.",
+                              "local"
+                          )
+                          return
+                      } else if (hasOpenIntent) {
+                          val clean = AppScanner.cleanQuery(text)
+                          if (clean.length >= 2) {
+                              onReply(
+                                  if (isF()) "Arre, phone mein '$clean' naam ka app nahi mila."
+                                  else "Phone mein '$clean' app install nahi mila.",
+                                  "local"
+                              )
+                              return
+                          }
+                      }
+                  }
+
+                  // 8. Cloud AI Brain: Groq -> Gemini -> Modal Gemma 3 4B
+                  Thread {
+                      val sys = if (isF()) {
+                          "Tu Friday hai — Pawan ki smart, friendly, funny Indian best-friend AI assistant. " +
+                              "Hamesha natural Hinglish mein female grammar ('kar rahi hoon', 'bata dungi') use kar. " +
+                              "Seedha aur clear jawab de, koi faltu lecture nahi. Short & crisp 1-3 lines."
+                      } else {
+                          "Tu Jarvis hai — Pawan ka loyal, sharp, smart Indian AI assistant. " +
+                              "Hamesha natural Hinglish mein male grammar ('kar raha hoon', 'bata dunga') use kar. " +
+                              "Seedha aur clear jawab de, koi faltu lecture nahi. Short & crisp 1-3 lines."
+                      }
+                      val groqKey = Prefs.getGroqKey(ctx)
+                      val geminiKey = Prefs.getGeminiKey(ctx)
+                      val modalUrl = Prefs.getModalUrl(ctx)
+
+                      if (groqKey.isNotBlank()) {
+                          callGroq(groqKey, sys, history, text)?.let {
+                              onReply(it, "Groq gpt-oss-120b")
+                              return@Thread
+                          }
+                      }
+                      if (geminiKey.isNotBlank()) {
+                          callGemini(geminiKey, sys, text)?.let {
+                              onReply(it, "Gemini")
+                              return@Thread
+                          }
+                      }
+                      callModal(modalUrl, mode, history, text)?.let {
+                          onReply(it, "Modal Gemma 3 4B")
+                          return@Thread
+                      }
+                      onReply(
+                          if (isF()) "Abhi brain connect nahi ho paya — Settings mein Groq key check karo!"
+                          else "Brain connect nahi ho paya — Settings mein Groq key check karo.",
+                          "error"
+                      )
+                  }.start()
+              }
+
+              private fun callGroq(key: String, sys: String, history: List<Pair<String, String>>, userMsg: String): String? {
+                  return try {
+                      val conn = URL("https://api.groq.com/openai/v1/chat/completions").openConnection() as HttpURLConnection
+                      conn.requestMethod = "POST"
+                      conn.connectTimeout = 10000
+                      conn.readTimeout = 20000
+                      conn.doOutput = true
+                      conn.setRequestProperty("Content-Type", "application/json")
+                      conn.setRequestProperty("Authorization", "Bearer $key")
+
+                      val msgs = JSONArray()
+                      msgs.put(JSONObject().apply { put("role", "system"); put("content", sys) })
+                      for ((who, txt) in history.takeLast(12)) {
+                          val role = if (who.equals("Tum", true) || who.equals("user", true)) "user" else "assistant"
+                          msgs.put(JSONObject().apply { put("role", role); put("content", txt) })
+                      }
+                      msgs.put(JSONObject().apply { put("role", "user"); put("content", userMsg) })
+
+                      val body = JSONObject().apply {
+                          put("model", "openai/gpt-oss-120b")
+                          put("reasoning_effort", "low")
+                          put("temperature", 0.7)
+                          put("max_tokens", 320)
+                          put("messages", msgs)
+                      }
+                      conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                      if (conn.responseCode !in 200..299) return null
+                      val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                      val json = JSONObject(resp)
+                      json.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content")?.trim()?.ifBlank { null }
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+
+              private fun callGemini(key: String, sys: String, userMsg: String): String? {
+                  return try {
+                      val url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${Uri.encode(key)}"
+                      val conn = URL(url).openConnection() as HttpURLConnection
+                      conn.requestMethod = "POST"
+                      conn.connectTimeout = 10000
+                      conn.readTimeout = 20000
+                      conn.doOutput = true
+                      conn.setRequestProperty("Content-Type", "application/json")
+                      val body = JSONObject().apply {
+                          put("system_instruction", JSONObject().apply {
+                              put("parts", JSONArray().put(JSONObject().apply { put("text", sys) }))
+                          })
+                          put("contents", JSONArray().put(JSONObject().apply {
+                              put("parts", JSONArray().put(JSONObject().apply { put("text", userMsg) }))
+                          }))
+                      }
+                      conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                      if (conn.responseCode !in 200..299) return null
+                      val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                      val json = JSONObject(resp)
+                      json.optJSONArray("candidates")?.optJSONObject(0)
+                          ?.optJSONObject("content")?.optJSONArray("parts")
+                          ?.optJSONObject(0)?.optString("text")?.trim()?.ifBlank { null }
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+
+              private fun callModal(baseUrl: String, mode: String, history: List<Pair<String, String>>, userMsg: String): String? {
+                  return try {
+                      val cleanBase = baseUrl.trimEnd('/')
+                      val conn = URL("$cleanBase/chat").openConnection() as HttpURLConnection
+                      conn.requestMethod = "POST"
+                      conn.connectTimeout = 15000
+                      conn.readTimeout = 45000
+                      conn.doOutput = true
+                      conn.setRequestProperty("Content-Type", "application/json")
+
+                      val histArr = JSONArray()
+                      for ((who, txt) in history.takeLast(8)) {
+                          val role = if (who.equals("Tum", true) || who.equals("user", true)) "user" else "assistant"
+                          histArr.put(JSONObject().apply { put("role", role); put("content", txt) })
+                      }
+                      val body = JSONObject().apply {
+                          put("message", userMsg)
+                          put("mode", mode)
+                          put("history", histArr)
+                      }
+                      conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                      if (conn.responseCode !in 200..299) return null
+                      val resp = conn.inputStream.bufferedReader().use { it.readText() }
+                      val json = JSONObject(resp)
+                      json.optString("reply", "").trim().ifBlank { null }
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+
+              private fun openUrl(ctx: Context, url: String) {
+                  try {
+                      ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+                          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      })
+                  } catch (_: Exception) {}
+              }
+
+              private fun findContact(ctx: Context, name: String): Pair<String, String>? {
+                  if (name.isBlank()) return null
+                  if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) return null
+                  val target = name.lowercase(Locale.ROOT)
+                  return try {
+                      ctx.contentResolver.query(
+                          ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                          arrayOf(
+                              ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                              ContactsContract.CommonDataKinds.Phone.NUMBER
+                          ),
+                          null, null, null
+                      )?.use { c ->
+                          while (c.moveToNext()) {
+                              val dn = c.getString(0) ?: continue
+                              val num = c.getString(1)?.replace(Regex("[^0-9+]"), "") ?: continue
+                              if (dn.lowercase(Locale.ROOT).contains(target)) {
+                                  return Pair(dn, num)
+                              }
+                          }
+                          null
+                      }
+                  } catch (_: Exception) {
+                      null
+                  }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/FloatingJarvisService.kt
+          package com.pawan.jarvisfriday
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
+          import android.app.Service
+          import android.content.Intent
+          import android.content.pm.ServiceInfo
+          import android.graphics.Color
+          import android.graphics.PixelFormat
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.media.AudioAttributes
+          import android.media.AudioManager
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.IBinder
+          import android.os.Looper
+          import android.provider.Settings
+          import android.speech.RecognitionListener
+          import android.speech.RecognizerIntent
+          import android.speech.SpeechRecognizer
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import android.view.Gravity
+          import android.view.MotionEvent
+          import android.view.View
+          import android.view.WindowManager
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import androidx.core.app.NotificationCompat
+          import java.util.Locale
+
+          class FloatingJarvisService : Service(), TextToSpeech.OnInitListener {
+              companion object {
+                  const val ACTION_STOP = "com.pawan.jarvisfriday.STOP_BUBBLE"
+                  const val ACTION_LISTEN = "com.pawan.jarvisfriday.LISTEN_NOW"
+                  const val ACTION_REFRESH = "com.pawan.jarvisfriday.REFRESH_BUBBLE"
+                  @Volatile var isRunning = false
+              }
+
+              private val channelId = "jarvis_fusion_bubble_v3"
+              private val handler = Handler(Looper.getMainLooper())
+              private var wm: WindowManager? = null
+              private var container: LinearLayout? = null
+              private var orbView: FusionOrbView? = null
+              private var capsule: LinearLayout? = null
+              private var statusPill: TextView? = null
+              private var edgeRibbon: View? = null
+              private var params: WindowManager.LayoutParams? = null
+              private var tts: TextToSpeech? = null
+              private var sr: SpeechRecognizer? = null
+              private var listening = false
+              private var sleeping = false
+              private var silentErrors = 0
+              private var lastTapMs = 0L
+
+              private val restartRunnable = Runnable {
+                  if (!sleeping && Prefs.isAutoListen(this) && !listening) {
+                      startListening(fromAutoLoop = true)
+                  }
+              }
+
+              override fun onCreate() {
+                  super.onCreate()
+                  isRunning = true
+                  createChannel()
+                  val notif = buildNotif("Fusion Orb active — hands-free!")
+                  if (Build.VERSION.SDK_INT >= 34) {
+                      startForeground(2, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                  } else {
+                      startForeground(2, notif)
+                  }
+                  setupTts()
+                  AppScanner.scanAll(this, false)
+                  if (Settings.canDrawOverlays(this)) showBubble()
+                  if (Prefs.isAutoListen(this)) {
+                      handler.postDelayed({ if (!sleeping) startListening(fromAutoLoop = true) }, 700L)
+                  }
+              }
+
+              private fun setupTts() {
+                  tts = TextToSpeech(this, this)
+                  tts?.setAudioAttributes(
+                      AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_MEDIA)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                          .build()
+                  )
+                  tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                      override fun onStart(utteranceId: String?) {
+                          handler.post { setOrbState(FusionOrbView.OrbState.SPEAKING, "BOL RAHA...") }
+                      }
+                      override fun onDone(utteranceId: String?) {
+                          handler.post {
+                              if (sleeping) {
+                                  setOrbState(FusionOrbView.OrbState.SLEEP, "SLEEP")
+                              } else if (Prefs.isAutoListen(this@FloatingJarvisService)) {
+                                  setOrbState(FusionOrbView.OrbState.IDLE, "AUTO ON")
+                                  handler.removeCallbacks(restartRunnable)
+                                  handler.postDelayed(restartRunnable, 550L)
+                              } else {
+                                  setOrbState(FusionOrbView.OrbState.IDLE, "")
+                              }
+                          }
+                      }
+                      @Deprecated("Deprecated in Java")
+                      override fun onError(utteranceId: String?) {
+                          handler.post {
+                              if (!sleeping && Prefs.isAutoListen(this@FloatingJarvisService)) {
+                                  handler.postDelayed(restartRunnable, 850L)
+                              } else {
+                                  setOrbState(FusionOrbView.OrbState.IDLE, "")
+                              }
+                          }
+                      }
+                  })
+              }
+
+              override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+                  when (intent?.action) {
+                      ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
+                      ACTION_LISTEN -> {
+                          sleeping = false
+                          silentErrors = 0
+                          startListening(fromAutoLoop = false)
+                      }
+                      ACTION_REFRESH -> {
+                          orbView?.isFemale = Prefs.getMode(this) == "female"
+                          updateRibbonColor(orbView?.state ?: FusionOrbView.OrbState.IDLE)
+                          if (!Prefs.isAutoListen(this)) handler.removeCallbacks(restartRunnable)
+                      }
+                  }
+                  return START_STICKY
+              }
+
+              override fun onBind(intent: Intent?): IBinder? = null
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) pickBestVoice()
+              }
+
+              private fun pickBestVoice() {
+                  val t = tts ?: return
+                  val r = t.setLanguage(Locale("hi", "IN"))
+                  if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                      t.setLanguage(Locale("en", "IN"))
+                  }
+                  try {
+                      val isF = Prefs.getMode(this) == "female"
+                      val hiVoices = t.voices?.filter { it.locale.language == "hi" && it.locale.country == "IN" }.orEmpty()
+                      val match = if (isF) {
+                          hiVoices.firstOrNull { it.name.contains("female", true) || it.name.contains("hia", true) || it.name.contains("hic", true) }
+                      } else {
+                          hiVoices.firstOrNull { it.name.contains("male", true) || it.name.contains("hid", true) || it.name.contains("hie", true) }
+                      }
+                      if (match != null) t.voice = match
+                  } catch (_: Exception) {}
+              }
+
+              private fun stateHex(state: FusionOrbView.OrbState): String = when (state) {
+                  FusionOrbView.OrbState.LISTENING -> "#22C55E"
+                  FusionOrbView.OrbState.THINKING -> "#F59E0B"
+                  FusionOrbView.OrbState.SLEEP -> "#64748B"
+                  else -> if (Prefs.getMode(this) == "female") "#EC4899" else "#06B6D4"
+              }
+
+              private fun updateRibbonColor(state: FusionOrbView.OrbState) {
+                  val col = Color.parseColor(stateHex(state))
+                  edgeRibbon?.background = GradientDrawable(
+                      GradientDrawable.Orientation.TOP_BOTTOM,
+                      intArrayOf(Color.TRANSPARENT, col, Color.TRANSPARENT)
+                  )
+              }
+
+              private fun setOrbState(state: FusionOrbView.OrbState, pillText: String) {
+                  val o = orbView ?: return
+                  o.isFemale = Prefs.getMode(this) == "female"
+                  o.state = state
+                  updateRibbonColor(state)
+                  val cap = capsule ?: return
+                  val tv = statusPill ?: return
+                  if (pillText.isBlank()) {
+                      cap.visibility = View.GONE
+                  } else {
+                      tv.text = pillText
+                      cap.visibility = View.VISIBLE
+                      cap.background = GradientDrawable().apply {
+                          cornerRadius = 999f
+                          setColor(Color.parseColor("#E6060A14"))
+                          setStroke(2, Color.parseColor(stateHex(state)))
+                      }
+                  }
+              }
+
+              private fun showBubble() {
+                  wm = getSystemService(WINDOW_SERVICE) as WindowManager
+                  val d = resources.displayMetrics.density
+                  val orbSize = (62 * d).toInt()
+                  val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
+                      WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                  else
+                      @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
+
+                  params = WindowManager.LayoutParams(
+                      WindowManager.LayoutParams.WRAP_CONTENT,
+                      WindowManager.LayoutParams.WRAP_CONTENT,
+                      type,
+                      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                      PixelFormat.TRANSLUCENT
+                  ).apply {
+                      gravity = Gravity.TOP or Gravity.END
+                      x = 0
+                      y = resources.displayMetrics.heightPixels / 3
+                  }
+
+                  // Edge-Glow horizontal dock (#9): [Micro Capsule + X] [Glowing Orb] [Vertical Edge Light Ribbon]
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+
+                  val cap = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding((12 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                      visibility = View.GONE
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.WRAP_CONTENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply { rightMargin = (6 * d).toInt() }
+                  }
+                  val tv = TextView(this).apply {
+                      textSize = 11f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                  }
+                  val closeBtn = TextView(this).apply {
+                      text = "  ✕"
+                      textSize = 12f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.parseColor("#94A3B8"))
+                      setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+                      setOnClickListener { stopSelf() }
+                  }
+                  cap.addView(tv)
+                  cap.addView(closeBtn)
+
+                  val orb = FusionOrbView(this, isMini = true).apply {
+                      layoutParams = LinearLayout.LayoutParams(orbSize, orbSize)
+                      isFemale = Prefs.getMode(this@FloatingJarvisService) == "female"
+                      state = if (sleeping) FusionOrbView.OrbState.SLEEP else FusionOrbView.OrbState.IDLE
+                  }
+
+                  val ribbon = View(this).apply {
+                      layoutParams = LinearLayout.LayoutParams((4 * d).toInt(), (86 * d).toInt()).apply {
+                          leftMargin = (2 * d).toInt()
+                      }
+                  }
+
+                  root.addView(cap)
+                  root.addView(orb)
+                  root.addView(ribbon)
+
+                  container = root
+                  capsule = cap
+                  statusPill = tv
+                  orbView = orb
+                  edgeRibbon = ribbon
+                  updateRibbonColor(orb.state)
+
+                  var initX = 0; var initY = 0
+                  var touchX = 0f; var touchY = 0f
+                  var moved = false
+
+                  orb.setOnTouchListener { _, ev ->
+                      val p = params ?: return@setOnTouchListener false
+                      when (ev.action) {
+                          MotionEvent.ACTION_DOWN -> {
+                              initX = p.x; initY = p.y
+                              touchX = ev.rawX; touchY = ev.rawY
+                              moved = false
+                              true
+                          }
+                          MotionEvent.ACTION_MOVE -> {
+                              val dx = (touchX - ev.rawX).toInt()
+                              val dy = (ev.rawY - touchY).toInt()
+                              if (kotlin.math.abs(dx) > 10 || kotlin.math.abs(dy) > 10) moved = true
+                              p.x = (initX + dx).coerceAtLeast(0)
+                              p.y = initY + dy
+                              wm?.updateViewLayout(root, p)
+                              true
+                          }
+                          MotionEvent.ACTION_UP -> {
+                              if (!moved) {
+                                  val now = System.currentTimeMillis()
+                                  if (now - lastTapMs < 350L) {
+                                      sleeping = !sleeping
+                                      handler.removeCallbacks(restartRunnable)
+                                      if (sleeping) {
+                                          try { sr?.cancel() } catch (_: Exception) {}
+                                          tts?.stop()
+                                          listening = false
+                                          setOrbState(FusionOrbView.OrbState.SLEEP, "SLEEP")
+                                          updateNotif("Sleep mode — tap orb to wake")
+                                      } else {
+                                          silentErrors = 0
+                                          startListening(false)
+                                      }
+                                  } else {
+                                      sleeping = false
+                                      silentErrors = 0
+                                      startListening(false)
+                                  }
+                                  lastTapMs = now
+                              }
+                              true
+                          }
+                          else -> false
+                      }
+                  }
+                  wm?.addView(root, params)
+              }
+
+              private fun startListening(fromAutoLoop: Boolean) {
+                  handler.post {
+                      if (sleeping) return@post
+                      handler.removeCallbacks(restartRunnable)
+                      if (!fromAutoLoop) tts?.stop()
+                      if (listening) {
+                          try { sr?.stopListening() } catch (_: Exception) {}
+                          listening = false
+                          if (!fromAutoLoop) {
+                              sleeping = true
+                              setOrbState(FusionOrbView.OrbState.SLEEP, "SLEEP")
+                          }
+                          return@post
+                      }
+                      if (sr == null) {
+                          sr = SpeechRecognizer.createSpeechRecognizer(this)
+                          sr?.setRecognitionListener(object : RecognitionListener {
+                              override fun onReadyForSpeech(params: Bundle?) {
+                                  listening = true
+                                  setOrbState(FusionOrbView.OrbState.LISTENING, "Sun raha hoon...")
+                                  updateNotif("Sun raha hoon... bolo!")
+                              }
+                              override fun onBeginningOfSpeech() {}
+                              override fun onRmsChanged(rmsdB: Float) { orbView?.rmsLevel = rmsdB }
+                              override fun onBufferReceived(buffer: ByteArray?) {}
+                              override fun onEndOfSpeech() {
+                                  listening = false
+                                  setOrbState(FusionOrbView.OrbState.THINKING, "Soch raha...")
+                              }
+                              override fun onError(error: Int) {
+                                  listening = false
+                                  if (sleeping) {
+                                      setOrbState(FusionOrbView.OrbState.SLEEP, "SLEEP")
+                                      return
+                                  }
+                                  silentErrors++
+                                  if (Prefs.isAutoListen(this@FloatingJarvisService) && silentErrors <= 25) {
+                                      setOrbState(FusionOrbView.OrbState.IDLE, "AUTO ON")
+                                      val delay = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1800L else 1200L
+                                      handler.postDelayed(restartRunnable, delay)
+                                  } else {
+                                      sleeping = true
+                                      setOrbState(FusionOrbView.OrbState.SLEEP, "TAP WAKE")
+                                      updateNotif("Tap orb to wake up")
+                                  }
+                              }
+                              override fun onResults(results: Bundle?) {
+                                  listening = false
+                                  silentErrors = 0
+                                  val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                                  if (spoken.isBlank()) {
+                                      if (!sleeping && Prefs.isAutoListen(this@FloatingJarvisService)) {
+                                          handler.postDelayed(restartRunnable, 900L)
+                                      } else {
+                                          setOrbState(FusionOrbView.OrbState.IDLE, "")
+                                      }
+                                      return
+                                  }
+                                  setOrbState(FusionOrbView.OrbState.THINKING, spoken.take(18))
+                                  updateNotif("Suna: $spoken")
+                                  val hist = Prefs.loadChat(this@FloatingJarvisService)
+                                  BrainEngine.handleCommandAsync(this@FloatingJarvisService, spoken, hist) { reply, _ ->
+                                      handler.post {
+                                          if (reply == BrainEngine.ACTION_SLEEP) {
+                                              sleeping = true
+                                              handler.removeCallbacks(restartRunnable)
+                                              setOrbState(FusionOrbView.OrbState.SLEEP, "SLEEP")
+                                              updateNotif("Sleep mode — tap orb to wake")
+                                              speak("Thik hai, sleep mode mein ja raha hoon.")
+                                              return@post
+                                          }
+                                          hist.add(Pair("Tum", spoken))
+                                          val who = if (Prefs.getMode(this@FloatingJarvisService) == "female") "FRIDAY" else "JARVIS"
+                                          hist.add(Pair(who, reply))
+                                          Prefs.saveChat(this@FloatingJarvisService, hist)
+                                          updateNotif(reply.take(65))
+                                          speak(reply)
+                                      }
+                                  }
+                              }
+                              override fun onPartialResults(partialResults: Bundle?) {}
+                              override fun onEvent(eventType: Int, params: Bundle?) {}
+                          })
+                      }
+                      val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                          putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                          putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                          putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                          putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                          putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1300L)
+                          putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1100L)
+                      }
+                      try {
+                          sr?.startListening(intent)
+                      } catch (_: Exception) {
+                          listening = false
+                          setOrbState(FusionOrbView.OrbState.IDLE, "")
+                      }
+                  }
+              }
+
+              private fun speak(msg: String) {
+                  val clean = msg.replace(Regex("[*_#`]+"), " ").trim()
+                  if (clean.isBlank()) return
+                  try {
+                      val am = getSystemService(AUDIO_SERVICE) as AudioManager
+                      val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                      if (cur == 0 && max > 0) {
+                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * 0.65f).toInt(), 0)
+                      }
+                  } catch (_: Exception) {}
+                  pickBestVoice()
+                  val isF = Prefs.getMode(this) == "female"
+                  tts?.setPitch(if (isF) 1.18f else 0.88f)
+                  tts?.setSpeechRate(if (isF) 1.03f else 0.99f)
+                  val b = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }
+                  tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, b, "bubble_tts_${System.currentTimeMillis()}")
+              }
+
+              private fun createChannel() {
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                      val ch = NotificationChannel(channelId, "Jarvis Friday Fusion Orb", NotificationManager.IMPORTANCE_LOW)
+                      getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
+                  }
+              }
+
+              private fun updateNotif(text: String) {
+                  getSystemService(NotificationManager::class.java).notify(2, buildNotif(text))
+              }
+
+              private fun buildNotif(text: String): Notification {
+                  val openPi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+                  val askPi = PendingIntent.getService(this, 1, Intent(this, FloatingJarvisService::class.java).setAction(ACTION_LISTEN), PendingIntent.FLAG_IMMUTABLE)
+                  val stopPi = PendingIntent.getService(this, 2, Intent(this, FloatingJarvisService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+                  return NotificationCompat.Builder(this, channelId)
+                      .setContentTitle(if (Prefs.getMode(this) == "female") "FRIDAY LIVE" else "JARVIS LIVE")
+                      .setContentText(text)
+                      .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+                      .setContentIntent(openPi)
+                      .addAction(android.R.drawable.ic_btn_speak_now, "WAKE", askPi)
+                      .addAction(android.R.drawable.ic_menu_close_clear_cancel, "STOP", stopPi)
+                      .setOngoing(true)
+                      .build()
+              }
+
+              override fun onDestroy() {
+                  isRunning = false
+                  handler.removeCallbacks(restartRunnable)
+                  try { sr?.destroy() } catch (_: Exception) {}
+                  try { tts?.shutdown() } catch (_: Exception) {}
+                  try { if (container != null) wm?.removeView(container) } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/MainActivity.kt
+          package com.pawan.jarvisfriday
+
+          import android.Manifest
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.content.pm.PackageManager
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.graphics.drawable.GradientDrawable
+          import android.media.AudioAttributes
+          import android.media.AudioManager
+          import android.net.ConnectivityManager
+          import android.net.NetworkCapabilities
+          import android.net.Uri
+          import android.os.BatteryManager
+          import android.os.Build
+          import android.os.Bundle
+          import android.os.Environment
+          import android.os.Handler
+          import android.os.Looper
+          import android.os.StatFs
+          import android.provider.Settings
+          import android.speech.RecognitionListener
+          import android.speech.RecognizerIntent
+          import android.speech.SpeechRecognizer
+          import android.speech.tts.TextToSpeech
+          import android.speech.tts.UtteranceProgressListener
+          import android.text.Editable
+          import android.text.TextWatcher
+          import android.view.Gravity
+          import android.view.ViewGroup
+          import android.widget.Button
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.ScrollView
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.app.ActivityCompat
+          import androidx.core.content.ContextCompat
+          import java.util.Locale
+
+          class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+              private val handler = Handler(Looper.getMainLooper())
+              private var tts: TextToSpeech? = null
+              private var sr: SpeechRecognizer? = null
+              private var listening = false
+              private var chat = mutableListOf<Pair<String, String>>()
+
+              private lateinit var rootBg: LinearLayout
+              private lateinit var titleTv: TextView
+              private lateinit var modeBtn: Button
+              private lateinit var healthRow: LinearLayout
+              private lateinit var heroCard: LinearLayout
+              private lateinit var orbView: FusionOrbView
+              private lateinit var statusTv: TextView
+              private lateinit var sysRing: RingGaugeView
+              private lateinit var appsCountTv: TextView
+              private lateinit var chatContainer: LinearLayout
+              private lateinit var chatScroll: ScrollView
+              private lateinit var inputEt: EditText
+              private lateinit var talkBtn: Button
+              private lateinit var autoBtn: Button
+              private lateinit var bubbleBtn: Button
+              private lateinit var sendBtn: Button
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  chat = Prefs.loadChat(this)
+                  AppScanner.scanAll(this, true)
+                  setupTts()
+                  buildUi()
+                  refreshAll()
+                  requestNeededPerms()
+              }
+
+              private fun setupTts() {
+                  tts = TextToSpeech(this, this)
+                  tts?.setAudioAttributes(
+                      AudioAttributes.Builder()
+                          .setUsage(AudioAttributes.USAGE_MEDIA)
+                          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                          .build()
+                  )
+                  tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                      override fun onStart(utteranceId: String?) {
+                          runOnUiThread {
+                              orbView.state = FusionOrbView.OrbState.SPEAKING
+                              statusTv.text = "BOL RAHA HOON..."
+                          }
+                      }
+                      override fun onDone(utteranceId: String?) {
+                          runOnUiThread {
+                              orbView.state = FusionOrbView.OrbState.IDLE
+                              statusTv.text = if (Prefs.isAutoListen(this@MainActivity)) "READY — AUTO HANDS-FREE ON" else "READY — TAP ORB"
+                          }
+                      }
+                      @Deprecated("Deprecated in Java")
+                      override fun onError(utteranceId: String?) {
+                          runOnUiThread {
+                              orbView.state = FusionOrbView.OrbState.IDLE
+                              statusTv.text = "READY"
+                          }
+                      }
+                  })
+              }
+
+              override fun onResume() {
+                  super.onResume()
+                  refreshAll()
+              }
+
+              override fun onInit(status: Int) {
+                  if (status == TextToSpeech.SUCCESS) pickBestVoice()
+              }
+
+              private fun pickBestVoice() {
+                  val t = tts ?: return
+                  val r = t.setLanguage(Locale("hi", "IN"))
+                  if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                      t.setLanguage(Locale("en", "IN"))
+                  }
+                  try {
+                      val isF = Prefs.getMode(this) == "female"
+                      val hiVoices = t.voices?.filter { it.locale.language == "hi" && it.locale.country == "IN" }.orEmpty()
+                      val match = if (isF) {
+                          hiVoices.firstOrNull { it.name.contains("female", true) || it.name.contains("hia", true) || it.name.contains("hic", true) }
+                      } else {
+                          hiVoices.firstOrNull { it.name.contains("male", true) || it.name.contains("hid", true) || it.name.contains("hie", true) }
+                      }
+                      if (match != null) t.voice = match
+                  } catch (_: Exception) {}
+              }
+
+              private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+              private fun glassCard(bgHex: String, strokeHex: String, radiusDp: Int = 18, strokePx: Int = 2): GradientDrawable {
+                  return GradientDrawable().apply {
+                      cornerRadius = dp(radiusDp).toFloat()
+                      setColor(Color.parseColor(bgHex))
+                      setStroke(strokePx, Color.parseColor(strokeHex))
+                  }
+              }
+
+              private fun accentHex(): String = if (Prefs.getMode(this) == "female") "#EC4899" else "#06B6D4"
+
+              private fun buildUi() {
+                  // Pure AMOLED pitch-black base (#6 + #10)
+                  rootBg = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(12), dp(10), dp(12), dp(10))
+                      setBackgroundColor(Color.BLACK)
+                  }
+
+                  // Top minimal luxury header
+                  val header = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                      setPadding(dp(4), dp(2), dp(4), dp(6))
+                  }
+                  titleTv = TextView(this).apply {
+                      textSize = 20f
+                      typeface = Typeface.DEFAULT_BOLD
+                      letterSpacing = 0.08f
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  modeBtn = Button(this).apply {
+                      textSize = 10.5f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      setPadding(dp(12), dp(4), dp(12), dp(4))
+                      minHeight = dp(32)
+                      setOnClickListener {
+                          val next = if (Prefs.getMode(this@MainActivity) == "female") "male" else "female"
+                          Prefs.setMode(this@MainActivity, next)
+                          startService(Intent(this@MainActivity, FloatingJarvisService::class.java).setAction(FloatingJarvisService.ACTION_REFRESH))
+                          refreshAll()
+                      }
+                  }
+                  val setBtn = Button(this).apply {
+                      text = "⚙"
+                      textSize = 15f
+                      setTextColor(Color.WHITE)
+                      background = glassCard("#0B0F1A", "#334155", 999, 2)
+                      setPadding(dp(10), dp(2), dp(10), dp(2))
+                      minHeight = dp(32)
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          leftMargin = dp(6)
+                      }
+                      setOnClickListener { showSettingsDialog() }
+                  }
+                  header.addView(titleTv)
+                  header.addView(modeBtn)
+                  header.addView(setBtn)
+                  rootBg.addView(header)
+
+                  // Compact Health Pills Row
+                  healthRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = dp(8)
+                      }
+                  }
+                  rootBg.addView(healthRow)
+
+                  // HERO BENTO CARD: Fusion Plasma/Silk Orb + Stark Curved Gauges (#6 + #7 + #8 + #10)
+                  heroCard = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      setPadding(dp(8), dp(6), dp(8), dp(8))
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = dp(8)
+                      }
+                  }
+                  orbView = FusionOrbView(this, isMini = false).apply {
+                      layoutParams = LinearLayout.LayoutParams(dp(196), dp(184))
+                      setOnClickListener { startVoiceInput() }
+                  }
+                  statusTv = TextView(this).apply {
+                      text = "READY — AUTO HANDS-FREE ON"
+                      textSize = 10.5f
+                      typeface = Typeface.DEFAULT_BOLD
+                      letterSpacing = 0.06f
+                      setTextColor(Color.parseColor("#CBD5E1"))
+                      gravity = Gravity.CENTER
+                  }
+                  heroCard.addView(orbView)
+                  heroCard.addView(statusTv)
+                  rootBg.addView(heroCard)
+
+                  // 2-COLUMN BENTO ROW (#8): Circular System Ring | Radar App Scanner
+                  val bentoRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(88)).apply {
+                          bottomMargin = dp(8)
+                      }
+                  }
+                  val sysCard = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER
+                      background = glassCard("#070B14", "#1E293B", 16, 2)
+                      setPadding(dp(8), dp(6), dp(8), dp(6))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { rightMargin = dp(6) }
+                  }
+                  sysRing = RingGaugeView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(dp(66), dp(66))
+                  }
+                  sysCard.addView(sysRing)
+
+                  val appsCard = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      gravity = Gravity.CENTER
+                      background = glassCard("#070B14", "#1E293B", 16, 2)
+                      setPadding(dp(10), dp(6), dp(10), dp(6))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                      setOnClickListener { showAppsDialog() }
+                  }
+                  appsCountTv = TextView(this).apply {
+                      textSize = 18f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                  }
+                  val appsSub = TextView(this).apply {
+                      text = "SCANNED APPS • TAP"
+                      textSize = 9.5f
+                      setTextColor(Color.parseColor("#94A3B8"))
+                  }
+                  appsCard.addView(appsCountTv)
+                  appsCard.addView(appsSub)
+                  bentoRow.addView(sysCard)
+                  bentoRow.addView(appsCard)
+                  rootBg.addView(bentoRow)
+
+                  // Sleek Frosted Chat Card (#8 + #10)
+                  chatScroll = ScrollView(this).apply {
+                      background = glassCard("#060911", "#1E293B", 16, 2)
+                      setPadding(dp(10), dp(8), dp(10), dp(8))
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+                          bottomMargin = dp(6)
+                      }
+                  }
+                  chatContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  chatScroll.addView(chatContainer)
+                  rootBg.addView(chatScroll)
+
+                  // Quick Hinglish Prompt Chips (#8)
+                  val chipRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = dp(6)
+                      }
+                  }
+                  val quickCmds = listOf("WhatsApp" to "WhatsApp kholo", "YouTube" to "YouTube kholo", "Scan" to "Phone scan karo", "Sleep" to "So jao")
+                  for ((label, cmd) in quickCmds) {
+                      val chip = TextView(this).apply {
+                          text = label
+                          textSize = 10f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.parseColor("#E2E8F0"))
+                          gravity = Gravity.CENTER
+                          background = glassCard("#0B1120", "#334155", 999, 1)
+                          setPadding(dp(8), dp(5), dp(8), dp(5))
+                          layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) }
+                          setOnClickListener { sendPrompt(cmd) }
+                      }
+                      chipRow.addView(chip)
+                  }
+                  rootBg.addView(chipRow)
+
+                  // Action Control Bar
+                  val btnRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                          bottomMargin = dp(6)
+                      }
+                  }
+                  talkBtn = Button(this).apply {
+                      text = "SPEAK"
+                      textSize = 11f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      layoutParams = LinearLayout.LayoutParams(0, dp(42), 1.1f).apply { rightMargin = dp(6) }
+                      setOnClickListener { startVoiceInput() }
+                  }
+                  autoBtn = Button(this).apply {
+                      textSize = 10.5f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f).apply { rightMargin = dp(6) }
+                      setOnClickListener {
+                          val next = !Prefs.isAutoListen(this@MainActivity)
+                          Prefs.setAutoListen(this@MainActivity, next)
+                          if (FloatingJarvisService.isRunning) {
+                              startService(Intent(this@MainActivity, FloatingJarvisService::class.java).setAction(FloatingJarvisService.ACTION_REFRESH))
+                          }
+                          refreshAll()
+                      }
+                  }
+                  bubbleBtn = Button(this).apply {
+                      textSize = 10.5f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      layoutParams = LinearLayout.LayoutParams(0, dp(42), 1f)
+                      setOnClickListener { toggleBubble() }
+                  }
+                  btnRow.addView(talkBtn)
+                  btnRow.addView(autoBtn)
+                  btnRow.addView(bubbleBtn)
+                  rootBg.addView(btnRow)
+
+                  // Bottom Frosted Command Capsule (#6 + #10)
+                  val inputRow = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  inputEt = EditText(this).apply {
+                      hint = "Kuch bhi bolo ya app ka naam likho..."
+                      setHintTextColor(Color.parseColor("#64748B"))
+                      setTextColor(Color.WHITE)
+                      textSize = 13f
+                      background = glassCard("#090E1A", "#1E293B", 999, 2)
+                      setPadding(dp(16), dp(9), dp(16), dp(9))
+                      layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(6) }
+                  }
+                  sendBtn = Button(this).apply {
+                      text = "SEND"
+                      textSize = 11f
+                      typeface = Typeface.DEFAULT_BOLD
+                      setTextColor(Color.WHITE)
+                      minHeight = dp(40)
+                      setPadding(dp(14), dp(4), dp(14), dp(4))
+                      setOnClickListener {
+                          val msg = inputEt.text.toString().trim()
+                          if (msg.isNotEmpty()) {
+                              inputEt.setText("")
+                              sendPrompt(msg)
+                          }
+                      }
+                  }
+                  inputRow.addView(inputEt)
+                  inputRow.addView(sendBtn)
+                  rootBg.addView(inputRow)
+
+                  setContentView(rootBg)
+              }
+
+              private fun refreshAll() {
+                  val isF = Prefs.getMode(this) == "female"
+                  val acc = accentHex()
+                  titleTv.text = if (isF) "● FRIDAY LIVE" else "● JARVIS LIVE"
+                  titleTv.setTextColor(Color.parseColor(acc))
+                  modeBtn.text = if (isF) "TO JARVIS" else "TO FRIDAY"
+                  modeBtn.background = glassCard(if (isF) "#2B081B" else "#072538", acc, 999, 2)
+                  heroCard.background = glassCard(if (isF) "#0E0511" else "#040812", if (isF) "#3B122C" else "#10283D", 20, 2)
+
+                  val bm = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                  val level = bm?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                  val scale = bm?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+                  val pct = if (level >= 0 && scale > 0) (level * 100) / scale else 80
+                  val stat = StatFs(Environment.getDataDirectory().path)
+                  val freeGb = (stat.availableBlocksLong * stat.blockSizeLong) / (1024L * 1024L * 1024L)
+                  val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+                  val nc = cm.getNetworkCapabilities(cm.activeNetwork)
+                  val net = when {
+                      nc == null -> "OFF"
+                      nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "WiFi"
+                      nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "5G"
+                      else -> "NET"
+                  }
+                  val appCount = AppScanner.getCount(this)
+
+                  orbView.isFemale = isF
+                  orbView.batPct = pct
+                  orbView.freeGb = freeGb
+                  orbView.netLabel = net
+                  orbView.appCount = appCount
+
+                  sysRing.percent = pct
+                  sysRing.ringColor = Color.parseColor(acc)
+                  sysRing.centerText = "${pct}%"
+                  sysRing.subText = "$net • ${freeGb}G"
+                  appsCountTv.text = "$appCount APPS"
+                  appsCountTv.setTextColor(Color.parseColor(acc))
+
+                  talkBtn.background = glassCard(if (isF) "#3B0A25" else "#07293D", acc, 12, 2)
+                  sendBtn.background = glassCard(if (isF) "#3B0A25" else "#07293D", acc, 999, 2)
+
+                  val autoOn = Prefs.isAutoListen(this)
+                  autoBtn.text = if (autoOn) "AUTO: ON" else "AUTO: OFF"
+                  autoBtn.background = glassCard(if (autoOn) "#052E16" else "#1E293B", if (autoOn) "#22C55E" else "#64748B", 12, 2)
+
+                  bubbleBtn.text = if (FloatingJarvisService.isRunning) "STOP ORB" else "EDGE ORB"
+                  bubbleBtn.background = glassCard(if (FloatingJarvisService.isRunning) "#450A0A" else "#1E1B4B", if (FloatingJarvisService.isRunning) "#EF4444" else "#8B5CF6", 12, 2)
+
+                  renderHealthPills(appCount)
+                  renderChat()
+              }
+
+              private fun renderHealthPills(appCount: Int) {
+                  healthRow.removeAllViews()
+                  val micOk = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                  val bubbleOk = Settings.canDrawOverlays(this)
+                  val accessOk = JarvisAccessibilityService.instance != null
+                  val groqOk = Prefs.getGroqKey(this).isNotBlank()
+
+                  fun addPill(label: String, ok: Boolean, onClick: () -> Unit) {
+                      val tv = TextView(this).apply {
+                          text = label
+                          textSize = 9.2f
+                          typeface = Typeface.DEFAULT_BOLD
+                          setTextColor(Color.WHITE)
+                          gravity = Gravity.CENTER
+                          background = glassCard(
+                              if (ok) "#052E16" else "#3B0A0A",
+                              if (ok) "#22C55E" else "#EF4444",
+                              999, 2
+                          )
+                          setPadding(dp(6), dp(5), dp(6), dp(5))
+                          layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(4) }
+                          setOnClickListener { onClick() }
+                      }
+                      healthRow.addView(tv)
+                  }
+
+                  addPill(if (micOk) "MIC ✓" else "MIC", micOk) { requestNeededPerms() }
+                  addPill(if (bubbleOk) "ORB ✓" else "ORB", bubbleOk) {
+                      startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                  }
+                  addPill(if (accessOk) "ACC ✓" else "ACC", accessOk) {
+                      startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                  }
+                  addPill(if (groqOk) "GROQ ✓" else "GROQ", groqOk) { showSettingsDialog() }
+                  addPill("$appCount APPS", appCount > 0) { showAppsDialog() }
+              }
+
+              private fun showAppsDialog() {
+                  val allApps = AppScanner.scanAll(this, true)
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(16), dp(12), dp(16), dp(8))
+                  }
+                  val searchEt = EditText(this).apply {
+                      hint = "Search ${allApps.size} installed apps..."
+                      setPadding(dp(10), dp(8), dp(10), dp(8))
+                  }
+                  val scroll = ScrollView(this).apply {
+                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(320))
+                  }
+                  val listLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                  scroll.addView(listLayout)
+                  root.addView(searchEt)
+                  root.addView(scroll)
+
+                  val dlg = AlertDialog.Builder(this)
+                      .setTitle("Scanned Phone Apps (${allApps.size})")
+                      .setView(root)
+                      .setPositiveButton("Close", null)
+                      .create()
+
+                  fun populate(filter: String) {
+                      listLayout.removeAllViews()
+                      val q = filter.trim().lowercase(Locale.ROOT)
+                      val filtered = if (q.isEmpty()) allApps else allApps.filter { it.label.lowercase(Locale.ROOT).contains(q) }
+                      for (app in filtered.take(80)) {
+                          val tv = TextView(this).apply {
+                              text = app.label
+                              textSize = 14f
+                              setPadding(dp(8), dp(10), dp(8), dp(10))
+                              setOnClickListener {
+                                  AppScanner.launchApp(this@MainActivity, app)
+                                  dlg.dismiss()
+                              }
+                          }
+                          listLayout.addView(tv)
+                      }
+                  }
+                  populate("")
+                  searchEt.addTextChangedListener(object : TextWatcher {
+                      override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                      override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { populate(s?.toString() ?: "") }
+                      override fun afterTextChanged(s: Editable?) {}
+                  })
+                  dlg.show()
+              }
+
+              private fun renderChat() {
+                  chatContainer.removeAllViews()
+                  if (chat.isEmpty()) {
+                      val tv = TextView(this).apply {
+                          text = "Tap the Fusion Orb or Edge Orb:\n• \"WhatsApp kholo\" / \"Insta open karo\"\n• \"YouTube par song chalao\"\n• \"So jao\" (sleep mode)"
+                          setTextColor(Color.parseColor("#94A3B8"))
+                          textSize = 12.5f
+                          setPadding(dp(4), dp(6), dp(4), dp(6))
+                      }
+                      chatContainer.addView(tv)
+                      return
+                  }
+                  for ((who, text) in chat.takeLast(20)) {
+                      val isUser = who == "Tum"
+                      val row = LinearLayout(this).apply {
+                          orientation = LinearLayout.HORIZONTAL
+                          gravity = if (isUser) Gravity.END else Gravity.START
+                          layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                              bottomMargin = dp(6)
+                          }
+                      }
+                      val tv = TextView(this).apply {
+                          this.text = if (isUser) text else "$who: $text"
+                          setTextColor(Color.WHITE)
+                          textSize = 12.5f
+                          setPadding(dp(12), dp(7), dp(12), dp(7))
+                          background = glassCard(
+                              if (isUser) "#111827" else if (who == "FRIDAY") "#2B081B" else "#072538",
+                              if (isUser) "#334155" else if (who == "FRIDAY") "#EC4899" else "#06B6D4",
+                              14, 2
+                          )
+                      }
+                      row.addView(tv)
+                      chatContainer.addView(row)
+                  }
+                  chatScroll.post { chatScroll.fullScroll(ScrollView.FOCUS_DOWN) }
+              }
+
+              private fun sendPrompt(msg: String) {
+                  chat.add(Pair("Tum", msg))
+                  Prefs.saveChat(this, chat)
+                  renderChat()
+                  orbView.state = FusionOrbView.OrbState.THINKING
+                  statusTv.text = "SOCH RAHA HOON..."
+
+                  BrainEngine.handleCommandAsync(this, msg, chat) { reply, src ->
+                      runOnUiThread {
+                          if (reply == BrainEngine.ACTION_SLEEP) {
+                              orbView.state = FusionOrbView.OrbState.SLEEP
+                              statusTv.text = "SLEEP MODE"
+                              speak("Thik hai, sleep mode mein ja raha hoon.")
+                              return@runOnUiThread
+                          }
+                          val who = if (Prefs.getMode(this) == "female") "FRIDAY" else "JARVIS"
+                          chat.add(Pair(who, "$reply" + if (src != "local" && src != "error") "  [$src]" else ""))
+                          Prefs.saveChat(this, chat)
+                          refreshAll()
+                          speak(reply)
+                      }
+                  }
+              }
+
+              private fun startVoiceInput() {
+                  if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                      requestNeededPerms()
+                      return
+                  }
+                  tts?.stop()
+                  if (listening) {
+                      try { sr?.stopListening() } catch (_: Exception) {}
+                      listening = false
+                      orbView.state = FusionOrbView.OrbState.IDLE
+                      statusTv.text = "READY — TAP ORB"
+                      return
+                  }
+                  if (sr == null) {
+                      sr = SpeechRecognizer.createSpeechRecognizer(this)
+                      sr?.setRecognitionListener(object : RecognitionListener {
+                          override fun onReadyForSpeech(params: Bundle?) {
+                              listening = true
+                              orbView.state = FusionOrbView.OrbState.LISTENING
+                              statusTv.text = "SUN RAHA HOON... BOLO!"
+                          }
+                          override fun onBeginningOfSpeech() {}
+                          override fun onRmsChanged(rmsdB: Float) { orbView.rmsLevel = rmsdB }
+                          override fun onBufferReceived(buffer: ByteArray?) {}
+                          override fun onEndOfSpeech() {
+                              listening = false
+                              orbView.state = FusionOrbView.OrbState.THINKING
+                              statusTv.text = "SOCH RAHA HOON..."
+                          }
+                          override fun onError(error: Int) {
+                              listening = false
+                              orbView.state = FusionOrbView.OrbState.IDLE
+                              statusTv.text = "Phir se tap karke bolo"
+                          }
+                          override fun onResults(results: Bundle?) {
+                              listening = false
+                              val spoken = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: ""
+                              if (spoken.isNotBlank()) sendPrompt(spoken)
+                              else orbView.state = FusionOrbView.OrbState.IDLE
+                          }
+                          override fun onPartialResults(partialResults: Bundle?) {}
+                          override fun onEvent(eventType: Int, params: Bundle?) {}
+                      })
+                  }
+                  val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                      putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
+                      putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                  }
+                  try { sr?.startListening(intent) } catch (_: Exception) { listening = false; orbView.state = FusionOrbView.OrbState.IDLE }
+              }
+
+              private fun toggleBubble() {
+                  if (FloatingJarvisService.isRunning) {
+                      startService(Intent(this, FloatingJarvisService::class.java).setAction(FloatingJarvisService.ACTION_STOP))
+                      handler.postDelayed({ refreshAll() }, 350L)
+                      return
+                  }
+                  if (!Settings.canDrawOverlays(this)) {
+                      Toast.makeText(this, "Pehle Display over other apps ON karo", Toast.LENGTH_LONG).show()
+                      startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                      return
+                  }
+                  val intent = Intent(this, FloatingJarvisService::class.java)
+                  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+                  handler.postDelayed({ refreshAll() }, 450L)
+              }
+
+              private fun showSettingsDialog() {
+                  val layout = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setPadding(dp(18), dp(10), dp(18), dp(8))
+                  }
+
+                  val autoBtnDlg = Button(this).apply {
+                      val on = Prefs.isAutoListen(this@MainActivity)
+                      text = if (on) "Voice Auto-Listen: ON (Tap to OFF)" else "Voice Auto-Listen: OFF (Tap to ON)"
+                      setOnClickListener {
+                          val next = !Prefs.isAutoListen(this@MainActivity)
+                          Prefs.setAutoListen(this@MainActivity, next)
+                          text = if (next) "Voice Auto-Listen: ON (Tap to OFF)" else "Voice Auto-Listen: OFF (Tap to ON)"
+                          if (FloatingJarvisService.isRunning) {
+                              startService(Intent(this@MainActivity, FloatingJarvisService::class.java).setAction(FloatingJarvisService.ACTION_REFRESH))
+                          }
+                          refreshAll()
+                      }
+                  }
+
+                  val permTitle = TextView(this).apply {
+                      text = "\nZaroori Permissions (Voice & Screen):"
+                      setPadding(0, dp(6), 0, dp(4))
+                  }
+                  val micBtnDlg = Button(this).apply {
+                      val ok = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                      text = if (ok) "Mic (Voice): ON ✓" else "Enable Mic (Voice)"
+                      setOnClickListener { requestNeededPerms() }
+                  }
+                  val overlayBtnDlg = Button(this).apply {
+                      val ok = Settings.canDrawOverlays(this@MainActivity)
+                      text = if (ok) "Floating Edge Orb: ON ✓" else "Enable Floating Edge Orb"
+                      setOnClickListener {
+                          startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+                      }
+                  }
+                  val accBtnDlg = Button(this).apply {
+                      val ok = JarvisAccessibilityService.instance != null
+                      text = if (ok) "Screen Control (Accessibility): ON ✓" else "Enable Screen Control (Accessibility)"
+                      setOnClickListener {
+                          startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                      }
+                  }
+
+                  val groqTitle = TextView(this).apply {
+                      text = "\nGroq API Key (Free AI Brain):"
+                      setPadding(0, dp(6), 0, dp(2))
+                  }
+                  val groqEt = EditText(this).apply {
+                      hint = "gsk_..."
+                      setText(Prefs.getGroqKey(this@MainActivity))
+                  }
+
+                  val clearBtn = Button(this).apply {
+                      text = "Clear Chat History"
+                      setOnClickListener {
+                          AlertDialog.Builder(this@MainActivity)
+                              .setTitle("Chat clear karein?")
+                              .setMessage("Purani chat delete ho jayegi.")
+                              .setPositiveButton("Haan, Clear") { _, _ ->
+                                  Prefs.clearChat(this@MainActivity)
+                                  chat.clear()
+                                  renderChat()
+                                  Toast.makeText(this@MainActivity, "Chat cleared", Toast.LENGTH_SHORT).show()
+                              }
+                              .setNegativeButton("Nahi", null)
+                              .show()
+                      }
+                  }
+
+                  layout.addView(autoBtnDlg)
+                  layout.addView(permTitle)
+                  layout.addView(micBtnDlg)
+                  layout.addView(overlayBtnDlg)
+                  layout.addView(accBtnDlg)
+                  layout.addView(groqTitle)
+                  layout.addView(groqEt)
+                  layout.addView(clearBtn)
+
+                  AlertDialog.Builder(this)
+                      .setTitle("Essential Settings")
+                      .setView(layout)
+                      .setPositiveButton("Save") { _, _ ->
+                          Prefs.setGroqKey(this, groqEt.text.toString())
+                          refreshAll()
+                          Toast.makeText(this, "Saved!", Toast.LENGTH_SHORT).show()
+                      }
+                      .setNegativeButton("Close", null)
+                      .show()
+              }
+
+              private fun speak(msg: String) {
+                  val clean = msg.replace(Regex("[*_#`]+"), " ").trim()
+                  if (clean.isBlank()) return
+                  try {
+                      val am = getSystemService(AUDIO_SERVICE) as AudioManager
+                      val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                      val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                      if (cur == 0 && max > 0) {
+                          am.setStreamVolume(AudioManager.STREAM_MUSIC, (max * 0.65f).toInt(), 0)
+                      }
+                  } catch (_: Exception) {}
+                  pickBestVoice()
+                  val isF = Prefs.getMode(this) == "female"
+                  tts?.setPitch(if (isF) 1.18f else 0.88f)
+                  tts?.setSpeechRate(if (isF) 1.03f else 0.99f)
+                  val b = Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, 1.0f) }
+                  tts?.speak(clean, TextToSpeech.QUEUE_FLUSH, b, "main_tts_${System.currentTimeMillis()}")
+              }
+
+              private fun requestNeededPerms() {
+                  val list = mutableListOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.READ_CONTACTS)
+                  if (Build.VERSION.SDK_INT >= 33) list.add(Manifest.permission.POST_NOTIFICATIONS)
+                  val missing = list.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+                  if (missing.isNotEmpty()) ActivityCompat.requestPermissions(this, missing.toTypedArray(), 101)
+              }
+
+              override fun onDestroy() {
+                  try { sr?.destroy() } catch (_: Exception) {}
+                  try { tts?.shutdown() } catch (_: Exception) {}
+                  super.onDestroy()
+              }
+          }
+          EOF
+
+      - name: Build Debug APK
+        working-directory: clean-app
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Upload Fusion HUD v3.0 APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jarvis-friday-fusion-v3-apk
+          path: clean-app/app/build/outputs/apk/debug/app-debug.apk
