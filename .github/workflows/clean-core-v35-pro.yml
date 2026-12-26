@@ -2922,17 +2922,11 @@ jobs:
                                           orbView?.isFemale = Prefs.getMode(this@FloatingJarvisService) == "female"
                                           updateRibbonColor(orbView?.state ?: FusionOrbView.OrbState.IDLE)
                                           updateNotif(reply.take(65))
-                                          if (reply == "__KEEP_SCREEN_ON__") {
-                              window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                              speak("Screen awake mode ON kar diya.")
-                              return@runOnUiThread
-                          }
-                          if (reply == "__KEEP_SCREEN_OFF__") {
-                              window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                              speak("Screen normal timeout par aa gayi.")
-                              return@runOnUiThread
-                          }
-                          if (reply == BrainEngine.ACTION_BANTER) {
+                                          if (reply == "__KEEP_SCREEN_ON__" || reply == "__KEEP_SCREEN_OFF__") {
+                                              speak("Screen awake toggle main app mein khol kar bolo.")
+                                              return@post
+                                          }
+                                          if (reply == BrainEngine.ACTION_BANTER) {
                                               val jLine = BrainEngine.banterJarvisLine
                                               val fLine = BrainEngine.banterFridayLine
                                               hist.add(Pair("JARVIS", jLine))
@@ -3651,6 +3645,16 @@ jobs:
                               orbView.state = FusionOrbView.OrbState.SLEEP
                               statusTv.text = "SLEEP MODE"
                               speak("Thik hai, sleep mode mein ja raha hoon.")
+                              return@runOnUiThread
+                          }
+                          if (reply == "__KEEP_SCREEN_ON__") {
+                              window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                              speak("Screen awake mode ON kar diya.")
+                              return@runOnUiThread
+                          }
+                          if (reply == "__KEEP_SCREEN_OFF__") {
+                              window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                              speak("Screen normal timeout par aa gayi.")
                               return@runOnUiThread
                           }
                           if (reply == BrainEngine.ACTION_BANTER) {
