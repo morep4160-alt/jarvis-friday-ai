@@ -1,0 +1,458 @@
+name: Build Jarvis Friday APK (v35 Pro)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/clean-core-v35-pro.yml"
+
+jobs:
+  build-clean-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Generate Jarvis Friday v35 Pro Kotlin Project
+        run: |
+          mkdir -p clean-app/app/src/main/java/com/pawan/jarvisfriday
+          mkdir -p clean-app/app/src/main/res/values
+          mkdir -p clean-app/app/src/main/res/xml
+
+          cat << 'EOF' > clean-app/settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "JarvisFridayFusionV3"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > clean-app/build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.4.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+
+          cat << 'EOF' > clean-app/app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+
+          android {
+              namespace = "com.pawan.jarvisfriday"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.pawan.jarvisfriday"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 38
+                  versionName = "35.0-pro"
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/res/values/strings.xml
+          <resources>
+              <string name="app_name">Jarvis Friday Pro</string>
+          </resources>
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/res/xml/accessibility_service_config.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+              android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+              android:accessibilityFeedbackType="feedbackGeneric"
+              android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+              android:canPerformGestures="true"
+              android:canRetrieveWindowContent="true"
+              android:notificationTimeout="120" />
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.READ_CONTACTS" />
+              <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+              <queries>
+                  <intent>
+                      <action android:name="android.intent.action.MAIN" />
+                      <category android:name="android.intent.category.LAUNCHER" />
+                  </intent>
+              </queries>
+
+              <application
+                  android:allowBackup="true"
+                  android:label="@string/app_name"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"
+                  android:usesCleartextTraffic="true">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:launchMode="singleTop"
+                      android:windowSoftInputMode="adjustResize">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.intent.action.ASSIST" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                      </intent-filter>
+                      <intent-filter>
+                          <action android:name="android.speech.action.VOICE_COMMAND" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".FloatingJarvisService"
+                      android:enabled="true"
+                      android:exported="false"
+                      android:foregroundServiceType="specialUse">
+                      <property
+                          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                          android:value="Floating voice assistant bubble overlay" />
+                  </service>
+
+                  <service
+                      android:name=".JarvisAccessibilityService"
+                      android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.accessibilityservice.AccessibilityService" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.accessibilityservice"
+                          android:resource="@xml/accessibility_service_config" />
+                  </service>
+                  <service
+                      android:name=".JarvisTileService"
+                      android:label="Jarvis Live"
+                      android:icon="@android:drawable/ic_btn_speak_now"
+                      android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.quicksettings.action.QS_TILE" />
+                      </intent-filter>
+                  </service>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/Prefs.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          object Prefs {
+              private const val NAME = "jarvis_friday_v34_pro"
+              const val DEFAULT_MODAL_URL = "https://morep4160-alt--jarvis-friday-live-api.us-east.modal.run"
+
+              private fun sp(ctx: Context) = ctx.getSharedPreferences(NAME, Context.MODE_PRIVATE)
+
+              fun getMode(ctx: Context): String = sp(ctx).getString("mode", "male") ?: "male"
+              fun setMode(ctx: Context, mode: String) {
+                  sp(ctx).edit().putString("mode", if (mode == "female") "female" else "male").apply()
+              }
+
+              fun isAutoListen(ctx: Context): Boolean = sp(ctx).getBoolean("auto_listen", false)
+              fun setAutoListen(ctx: Context, enabled: Boolean) {
+                  sp(ctx).edit().putBoolean("auto_listen", enabled).apply()
+              }
+
+              fun getGroqKey(ctx: Context): String = sp(ctx).getString("groq_key", "")?.trim() ?: ""
+              fun setGroqKey(ctx: Context, key: String) {
+                  sp(ctx).edit().putString("groq_key", key.trim()).apply()
+              }
+
+              fun getGeminiKey(ctx: Context): String = sp(ctx).getString("gemini_key", "")?.trim() ?: ""
+              fun setGeminiKey(ctx: Context, key: String) {
+                  sp(ctx).edit().putString("gemini_key", key.trim()).apply()
+              }
+
+              fun getModalUrl(ctx: Context): String =
+                  sp(ctx).getString("modal_url", DEFAULT_MODAL_URL)?.trim()?.ifBlank { DEFAULT_MODAL_URL }
+                      ?: DEFAULT_MODAL_URL
+
+              fun setModalUrl(ctx: Context, url: String) {
+                  sp(ctx).edit().putString("modal_url", url.trim().ifBlank { DEFAULT_MODAL_URL }).apply()
+              }
+
+              fun getEmergencyContact(ctx: Context): String =
+                  sp(ctx).getString("emergency_contact", "")?.trim() ?: ""
+
+              fun setEmergencyContact(ctx: Context, number: String) {
+                  sp(ctx).edit().putString("emergency_contact", number.trim()).apply()
+              }
+
+              fun getMemoriesRaw(ctx: Context): String = sp(ctx).getString("ai_memories", "[]") ?: "[]"
+              fun setMemoriesRaw(ctx: Context, raw: String) {
+                  sp(ctx).edit().putString("ai_memories", raw).apply()
+              }
+
+              fun loadChat(ctx: Context): MutableList<Pair<String, String>> {
+                  val out = mutableListOf<Pair<String, String>>()
+                  val raw = sp(ctx).getString("chat", "[]") ?: "[]"
+                  try {
+                      val arr = JSONArray(raw)
+                      for (i in 0 until arr.length()) {
+                          val o = arr.optJSONObject(i) ?: continue
+                          out.add(Pair(o.optString("who", ""), o.optString("text", "")))
+                      }
+                  } catch (_: Exception) {}
+                  return out
+              }
+
+              fun saveChat(ctx: Context, items: List<Pair<String, String>>) {
+                  val arr = JSONArray()
+                  for ((who, text) in items.takeLast(60)) {
+                      arr.put(JSONObject().apply {
+                          put("who", who)
+                          put("text", text)
+                      })
+                  }
+                  sp(ctx).edit().putString("chat", arr.toString()).apply()
+              }
+
+              fun clearChat(ctx: Context) {
+                  sp(ctx).edit().putString("chat", "[]").apply()
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/MemoryStore.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import org.json.JSONArray
+          import java.util.Locale
+
+          object MemoryStore {
+              fun getAll(ctx: Context): MutableList<String> {
+                  val list = mutableListOf<String>()
+                  try {
+                      val arr = JSONArray(Prefs.getMemoriesRaw(ctx))
+                      for (i in 0 until arr.length()) {
+                          val s = arr.optString(i, "").trim()
+                          if (s.isNotBlank()) list.add(s)
+                      }
+                  } catch (_: Exception) {}
+                  return list
+              }
+
+              fun add(ctx: Context, fact: String): Boolean {
+                  val clean = fact.trim().take(220)
+                  if (clean.length < 3) return false
+                  val list = getAll(ctx)
+                  if (list.any { it.equals(clean, ignoreCase = true) }) return true
+                  list.add(clean)
+                  save(ctx, list.takeLast(40))
+                  return true
+              }
+
+              fun removeMatching(ctx: Context, query: String): Int {
+                  val q = query.trim().lowercase(Locale.ROOT)
+                  if (q.isBlank()) return 0
+                  val list = getAll(ctx)
+                  val before = list.size
+                  val kept = list.filterNot { it.lowercase(Locale.ROOT).contains(q) }
+                  save(ctx, kept)
+                  return before - kept.size
+              }
+
+              fun clearAll(ctx: Context) {
+                  save(ctx, emptyList())
+              }
+
+              fun buildPromptBlock(ctx: Context): String {
+                  val list = getAll(ctx)
+                  if (list.isEmpty()) return ""
+                  return "\nUser ke baare mein permanent memories (hamesha yaad rakhna aur follow karna):\n" +
+                      list.joinToString("\n") { "- $it" }
+              }
+
+              private fun save(ctx: Context, list: List<String>) {
+                  val arr = JSONArray()
+                  list.forEach { arr.put(it) }
+                  Prefs.setMemoriesRaw(ctx, arr.toString())
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/RiskGate.kt
+          package com.pawan.jarvisfriday
+
+          object RiskGate {
+              private val committingWords = setOf(
+                  "send", "resend", "post", "repost", "reply", "tweet", "retweet",
+                  "publish", "submit", "pay", "buy", "purchase", "subscribe",
+                  "donate", "checkout", "transfer", "confirm", "order"
+              )
+              private val deletingWords = setOf("delete", "remove", "erase", "trash")
+
+              fun isRiskyLabel(label: String?): Boolean {
+                  if (label.isNullOrBlank()) return false
+                  val words = label.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+                  if (words.size > 6) return false
+                  return words.any { it in committingWords || it in deletingWords }
+              }
+          }
+          EOF
+
+          cat << 'EOF' > clean-app/app/src/main/java/com/pawan/jarvisfriday/AppScanner.kt
+          package com.pawan.jarvisfriday
+
+          import android.content.Context
+          import android.content.Intent
+          import java.util.Locale
+          import kotlin.math.min
+
+          data class ScannedApp(
+              val label: String,
+              val pkg: String,
+              val normLabel: String
+          )
+
+          object AppScanner {
+              @Volatile private var cache: List<ScannedApp> = emptyList()
+
+              private val aliasMap = mapOf(
+                  "wa" to listOf("whatsapp"),
+                  "whats app" to listOf("whatsapp"),
+                  "what's app" to listOf("whatsapp"),
+                  "whatsup" to listOf("whatsapp"),
+                  "whats up" to listOf("whatsapp"),
+                  "whatsapp" to listOf("whatsapp"),
+                  "व्हाट्सएप" to listOf("whatsapp"),
+                  "व्हाट्सऐप" to listOf("whatsapp"),
+                  "वाट्सऐप" to listOf("whatsapp"),
+                  "वॉट्सऐप" to listOf("whatsapp"),
+                  "वॉट्सएप" to listOf("whatsapp"),
+                  "वॉट्सअप" to listOf("whatsapp"),
+                  "व्हाट्स ऐप" to listOf("whatsapp"),
+                  "वाट्सएप" to listOf("whatsapp"),
+                  "insta" to listOf("instagram"),
+                  "insta gram" to listOf("instagram"),
+                  "instagram" to listOf("instagram"),
+                  "इंस्टा" to listOf("instagram"),
+                  "इंस्टाग्राम" to listOf("instagram"),
+                  "yt" to listOf("youtube"),
+                  "you tube" to listOf("youtube"),
+                  "यूट्यूब" to listOf("youtube"),
+                  "fb" to listOf("facebook"),
+                  "face book" to listOf("facebook"),
+                  "फेसबुक" to listOf("facebook"),
+                  "tg" to listOf("telegram"),
+                  "teligram" to listOf("telegram"),
+                  "टेलीग्राम" to listOf("telegram"),
+                  "snap" to listOf("snapchat"),
+                  "स्नैपचैट" to listOf("snapchat"),
+                  "chrome" to listOf("chrome"),
+                  "क्रोम" to listOf("chrome"),
+                  "browser" to listOf("chrome", "browser", "vivo browser"),
+                  "cam" to listOf("camera"),
+                  "कैमरा" to listOf("camera"),
+                  "photo" to listOf("photos", "gallery", "albums"),
+                  "photos" to listOf("photos", "gallery", "albums"),
+                  "gallery" to listOf("gallery", "albums", "photos"),
+                  "गैलरी" to listOf("gallery", "albums", "photos"),
+                  "फोटो" to listOf("photos", "gallery", "albums"),
+                  "setting" to listOf("settings"),
+                  "settings" to listOf("settings"),
+                  "सेटिंग" to listOf("settings"),
+                  "सेटिंग्स" to listOf("settings"),
+                  "calc" to listOf("calculator"),
+                  "कैलकुलेटर" to listOf("calculator"),
+                  "map" to listOf("maps"),
+                  "मैप" to listOf("maps"),
+                  "मैप्स" to listOf("maps"),
+                  "spotify" to listOf("spotify"),
+                  "स्पॉटिफाई" to listOf("spotify"),
+                  "music" to listOf("yt music", "music", "spotify", "i music"),
+                  "play store" to listOf("google play store", "play store"),
+                  "playstore" to listOf("google play store", "play store"),
+                  "प्ले स्टोर" to listOf("google play store", "play store"),
+                  "gmail" to listOf("gmail"),
+                  "जीमेल" to listOf("gmail"),
+                  "mail" to listOf("gmail"),
+                  "clock" to listOf("clock"),
+                  "alarm" to listOf("clock"),
+                  "घड़ी" to listOf("clock"),
+                  "contact" to listOf("contacts"),
+                  "contacts" to listOf("contacts"),
+                  "message" to listOf("messages"),
+                  "messages" to listOf("messages"),
+                  "sms" to listOf("messages"),
+                  "file" to listOf("files", "file manager"),
+                  "files" to listOf("files", "file manager"),
+                  "file manager" to listOf("file manager", "files"),
+                  "phone" to listOf("phone"),
+                  "dialer" to listOf("phone"),
+                  "paytm" to listOf("paytm"),
+                  "पेटीएम" to listOf("paytm"),
+                  "phonepe" to listOf("phonepe"),
+                  "phone pe" to listOf("phonepe"),
+                  "फोनपे" to listOf("phonepe"
