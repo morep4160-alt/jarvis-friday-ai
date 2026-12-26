@@ -330,11 +330,8 @@ jobs:
               fun buildPromptBlock(ctx: Context): String {
                   val list = getAll(ctx)
                   if (list.isEmpty()) return ""
-                  return "
-          User ke baare mein permanent memories (hamesha yaad rakhna aur follow karna):
-          " +
-                      list.joinToString("
-          ") { "- $it" }
+                  return "\nUser ke baare mein permanent memories (hamesha yaad rakhna aur follow karna):\n" +
+                      list.joinToString("\n") { "- $it" }
               }
 
               private fun save(ctx: Context, list: List<String>) {
@@ -1374,7 +1371,7 @@ jobs:
                   if (low.startsWith("yaad rakhna") || low.startsWith("yaad rakh") || low.startsWith("remember that") ||
                       low.startsWith("remember ") || low.startsWith("याद रखना") || low.startsWith("याद रख")
                   ) {
-                      val fact = text.replace(Regex("^(yaad rakhna|yaad rakh|remember that|remember|याद रखना|याद रख|ki|कि|:|-)+\s*", RegexOption.IGNORE_CASE), "").trim()
+                      val fact = text.replace(Regex("^(yaad rakhna|yaad rakh|remember that|remember|याद रखना|याद रख|ki|कि|:|-)+\\s*", RegexOption.IGNORE_CASE), "").trim()
                       if (MemoryStore.add(ctx, fact)) {
                           onReply(
                               if (isF()) "Pakka yaad rakh lungi: $fact"
@@ -1492,7 +1489,7 @@ jobs:
                   // 10. Google Maps Smart Navigation (AI DevGenius style!)
                   if (low.contains("rasta") || low.contains("route") || low.contains("navigate") || low.contains("directions") || low.contains("रास्ता") || low.contains("मैप")) {
                       val place = text.replace(Regex("(google maps|maps|map|par|mein|ka|ki|ke|rasta|route|navigate|to|directions|dikhao|batao|kholo|रास्ता|दिखाओ|बताओ|मैप)", RegexOption.IGNORE_CASE), " ")
-                          .replace(Regex("\s+"), " ").trim()
+                          .replace(Regex("\\s+"), " ").trim()
                       if (place.length >= 2) {
                           openUrl(ctx, "google.navigation:q=${Uri.encode(place)}")
                           requestFollowUp = true
@@ -1506,7 +1503,7 @@ jobs:
 
                   // 11. Alarms & Timers (100% free built-in Clock intents!)
                   if (low.contains("alarm") || low.contains("अलार्म")) {
-                      val m = Regex("(\d{1,2})(?::(\d{2}))?").find(low)
+                      val m = Regex("(\\d{1,2})(?::(\\d{2}))?").find(low)
                       var hour = m?.groupValues?.get(1)?.toIntOrNull() ?: 7
                       val min = m?.groupValues?.get(2)?.toIntOrNull() ?: 0
                       if ((low.contains("pm") || low.contains("shaam") || low.contains("raat")) && hour < 12) hour += 12
@@ -1524,7 +1521,7 @@ jobs:
                       return
                   }
                   if (low.contains("timer") || low.contains("टाइमर")) {
-                      val n = Regex("(\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 5
+                      val n = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull() ?: 5
                       val sec = if (low.contains("sec")) n else n * 60
                       try {
                           ctx.startActivity(Intent(AlarmClock.ACTION_SET_TIMER).apply {
@@ -1612,7 +1609,7 @@ jobs:
                           return
                       }
                       low.startsWith("type ") || low.startsWith("likho ") -> {
-                          val txt = text.replace(Regex("^(type|likho)\s+", RegexOption.IGNORE_CASE), "").trim()
+                          val txt = text.replace(Regex("^(type|likho)\\s+", RegexOption.IGNORE_CASE), "").trim()
                           val ok = acc?.typeIntoFocusedInput(txt) == true
                           onReply(if (ok) "Type kar diya." else "Active text box nahi mila ya Accessibility OFF hai.", "local")
                           return
@@ -1635,11 +1632,11 @@ jobs:
                        low.contains("likho") || low.contains("bhejo") || low.contains("मैसेज") ||
                        low.contains("भेजो") || low.contains("लिखो"))
                   ) {
-                      val m = Regex("(?:ko|to|को)\s+([^\s,]+(?:\s+[^\s,]+)?)\s+(?:ko|message|msg|saying|ki|कि|मैसेज|बोलो|लिखो)?\s*(.+)", RegexOption.IGNORE_CASE).find(text)
+                      val m = Regex("(?:ko|to|को)\\s+([^\\s,]+(?:\\s+[^\\s,]+)?)\\s+(?:ko|message|msg|saying|ki|कि|मैसेज|बोलो|लिखो)?\\s*(.+)", RegexOption.IGNORE_CASE).find(text)
                       if (m != null) {
                           val who = m.groupValues[1].trim()
                           val msg = m.groupValues[2]
-                              .replace(Regex("^(?:whatsapp|par|pe|mein|me|ko|ki|message|msg|bhejo|likho|send|मैसेज|भेजो|लिखो|पर|में|कि)\s+", RegexOption.IGNORE_CASE), "")
+                              .replace(Regex("^(?:whatsapp|par|pe|mein|me|ko|ki|message|msg|bhejo|likho|send|मैसेज|भेजो|लिखो|पर|में|कि)\\s+", RegexOption.IGNORE_CASE), "")
                               .trim()
                           val contact = findContact(ctx, who)
                           if (contact != null && msg.isNotBlank()) {
@@ -1673,7 +1670,7 @@ jobs:
                       requestFollowUp = true
                       if (wantsSearch) {
                           val q = text.replace(Regex("(youtube|you tube|यूट्यूब|par|pe|se|mein|me|open|kholo|search|play|song|video|chalao|lagao|karo|ki|सर्च|चलाओ|लगाओ|खोलो|पर|में|से|की)", RegexOption.IGNORE_CASE), " ")
-                              .replace(Regex("\s+"), " ").trim()
+                              .replace(Regex("\\s+"), " ").trim()
                           if (q.length >= 2) {
                               openUrl(ctx, "https://www.youtube.com/results?search_query=${Uri.encode(q)}")
                               acc?.scheduleYouTubeFirstVideoTap()
@@ -1691,7 +1688,7 @@ jobs:
                   if (low.contains("volume") || low.contains("awaz") || low.contains("awaaz") || low.contains("आवाज") || low.contains("mute")) {
                       val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
                       val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                      val pct = Regex("(\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
+                      val pct = Regex("(\\d+)").find(low)?.groupValues?.get(1)?.toIntOrNull()
                       when {
                           low.contains("mute") || low.contains("silent") || low.contains("zero") -> {
                               am.setStreamVolume(AudioManager.STREAM_MUSIC, 0, AudioManager.FLAG_SHOW_UI)
@@ -1762,7 +1759,7 @@ jobs:
                       "(open|khol|chalu|chalao|launch|start|खोल|चालू|चलाओ|ऑन कर|on kar)",
                       RegexOption.IGNORE_CASE
                   ).containsMatchIn(low)
-                  val shortSingleWord = low.split(Regex("\s+")).size <= 4
+                  val shortSingleWord = low.split(Regex("\\s+")).size <= 4
                   val hasAnyAliasHint = listOf("whatsapp", "व्हाट्स", "वाट्स", "वॉट्स", "insta", "इंस्टा", "facebook", "फेसबुक", "telegram", "टेलीग्राम", "snapchat", "स्नैप", "spotify", "paytm", "phonepe", "gpay", "camera", "कैमरा", "gallery", "गैलरी", "settings", "सेटिंग", "chrome", "क्रोम", "calculator", "कैलकुलेटर").any { low.contains(it) }
                   if (hasOpenIntent || hasAnyAliasHint || shortSingleWord) {
                       val matched = AppScanner.findAndLaunch(ctx, text)
@@ -1883,7 +1880,7 @@ jobs:
                       msgs.put(JSONObject().apply { put("role", "system"); put("content", sys) })
                       for ((who, txt) in history.takeLast(12)) {
                           val role = if (who.equals("Tum", true) || who.equals("user", true)) "user" else "assistant"
-                          msgs.put(JSONObject().apply { put("role", role); put("content", txt.replace(Regex("\[[^\]]*(?:Modal|Groq|Gemini|Gemma)[^\]]*\]"), "").trim()) })
+                          msgs.put(JSONObject().apply { put("role", role); put("content", txt.replace(Regex("\\[[^\\]]*(?:Modal|Groq|Gemini|Gemma)[^\\]]*\\]"), "").trim()) })
                       }
                       msgs.put(JSONObject().apply { put("role", "user"); put("content", userMsg) })
 
@@ -1946,11 +1943,9 @@ jobs:
                       val histArr = JSONArray()
                       for ((who, txt) in history.takeLast(8)) {
                           val role = if (who.equals("Tum", true) || who.equals("user", true)) "user" else "assistant"
-                          histArr.put(JSONObject().apply { put("role", role); put("content", txt.replace(Regex("\[[^\]]*(?:Modal|Groq|Gemini|Gemma)[^\]]*\]"), "").trim()) })
+                          histArr.put(JSONObject().apply { put("role", role); put("content", txt.replace(Regex("\\[[^\\]]*(?:Modal|Groq|Gemini|Gemma)[^\\]]*\\]"), "").trim()) })
                       }
-                      val msgWithMem = if (memBlock.isNotBlank()) "[Memory context: ${memBlock.replace("
-          ", " ")}]
-          $userMsg" else userMsg
+                      val msgWithMem = if (memBlock.isNotBlank()) "[Memory context: ${memBlock.replace("\n", " ")}]\n$userMsg" else userMsg
                       val body = JSONObject().apply {
                           put("message", msgWithMem)
                           put("mode", mode)
@@ -1961,7 +1956,7 @@ jobs:
                       val resp = conn.inputStream.bufferedReader().use { it.readText() }
                       val json = JSONObject(resp)
                       lastAudioB64 = json.optString("audio_b64", "")
-                      json.optString("reply", "").replace(Regex("\[[^\]]*(?:Modal|Groq|Gemini|Gemma)[^\]]*\]"), "").trim().ifBlank { null }
+                      json.optString("reply", "").replace(Regex("\\[[^\\]]*(?:Modal|Groq|Gemini|Gemma)[^\\]]*\\]"), "").trim().ifBlank { null }
                   } catch (_: Exception) {
                       null
                   }
